@@ -2,6 +2,8 @@
 
 정리: 2026-11-19 · 해결 커밋 `8f4efd6` (2026-11-18) · 관련 커밋 `04507ae`
 
+후속 조사: [간헐적 멈춤 추가 점검](ios-safari-freeze-audit.md) — 실제 서버의 패치 적용 상태, 남은 무한 대기 조건, 브리지 명령 누적과 관련 외부 사례.
+
 ## 증상
 
 - iPhone Safari(iOS 26.6.1)에서 ts.net 링크로 handide를 열면, Claude Code·OpenCode 같은 확장 패널이 머리글만 보이고 그 아래가 빈 화면이었다.

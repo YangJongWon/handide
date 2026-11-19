@@ -193,23 +193,23 @@ async function checkDevice(target, ctx) {
 	await step('trust', async () => {
 		if (await trustDisabled(page)) {
 			await page.waitForTimeout(6000); // companion extension activation
-			const restricted = await page.evaluate(() => !document.getElementById('hd-notice')?.hidden || /Restricted Mode/i.test(document.querySelector('.part.banner')?.textContent || ''));
+			const restricted = await page.evaluate(() => !document.getElementById('hd-trust')?.hidden || /Restricted Mode/i.test(document.querySelector('.part.banner')?.textContent || ''));
 			return { ok: !restricted, detail: `workspace trust off${restricted ? ', but still restricted' : ': no Restricted Mode'}` };
 		}
 		// The way a user does it: the layer's notice button must bring up the trust screen,
 		// even from the AI drawer, which covers the editor area where that screen opens.
 		let viaNotice = '';
-		if (await page.locator('#hd-notice:not([hidden]) button').count()) {
+		if (await page.locator('#hd-trust:not([hidden]) button').count()) {
 			await page.keyboard.press(apple ? 'Meta+Alt+B' : 'Control+Alt+B'); // the secondary side bar, like an open AI drawer
 			await page.waitForTimeout(800);
-			await tap('#hd-notice button');
+			await tap('#hd-trust button[data-i18n="trust.manage"]');
 			await page.waitForTimeout(2500);
 			const trustEditor = await box('.workspace-trust-editor');
 			viaNotice = trustEditor?.shown && trustEditor.w >= vw * 0.95 ? 'notice opened the trust screen; ' : 'notice did NOT show the trust screen; ';
 		}
 		const how = await grantTrust(page);
 		await page.waitForTimeout(6000); // companion extension activation
-		const restricted = await page.evaluate(() => !document.getElementById('hd-notice')?.hidden);
+		const restricted = await page.evaluate(() => !document.getElementById('hd-trust')?.hidden);
 		return { ok: !restricted && !viaNotice.includes('NOT'), detail: `${viaNotice}granted via ${how}${restricted ? ', still restricted' : ''}` };
 	});
 
@@ -351,12 +351,38 @@ async function checkDevice(target, ctx) {
 	// VS Code's Extensions view cannot leave the primary side bar, so the AI bar's list
 	// has "확장 관리": the installed extensions, each opening its details page full screen.
 	async function extensionsManagerStep() {
-		await tap('#hd-viewbar [data-act="agents"]');
-		await page.waitForSelector('#hd-agents:not([hidden]) .hd-agent', { timeout: 10_000 }).catch(() => {});
+		const openAgents = async () => {
+			await tap('#hd-viewbar [data-act="agents"]');
+			await page.waitForSelector('#hd-agents:not([hidden]) .hd-agent', { timeout: 10_000 }).catch(() => {});
+		};
+		const listed = () => page.$$eval('#hd-agents [data-settings]', (els) => els.map((e) => e.getAttribute('data-settings')));
+		await openAgents();
+		// The eye in "Manage extensions": an extension hidden there leaves the agent list on
+		// this phone, and comes back when shown again.
+		let eye = 'no extension with views';
+		const withViews = [...new Set(await listed())];
+		if (withViews.length) {
+			const id = withViews[0];
+			await tap('#hd-agents [data-agent="manage"]');
+			await page.locator(`#hd-agents [data-visible="${id}"]`).waitFor({ timeout: 10_000 });
+			await tap(`#hd-agents [data-visible="${id}"]`);
+			const pressed = await page.locator(`#hd-agents [data-visible="${id}"]`).getAttribute('aria-pressed');
+			await tap('#hd-viewbar [data-act="agents"]'); // close
+			await openAgents();
+			const gone = !(await listed()).includes(id);
+			await tap('#hd-agents [data-agent="manage"]');
+			await page.locator(`#hd-agents [data-visible="${id}"]`).waitFor({ timeout: 10_000 });
+			await tap(`#hd-agents [data-visible="${id}"]`);
+			await tap('#hd-viewbar [data-act="agents"]');
+			await openAgents();
+			const back = (await listed()).includes(id);
+			if (pressed !== 'false' || !gone || !back) return { ok: false, detail: `eye on ${id}: pressed ${pressed}, hidden from the list ${gone}, back ${back}` };
+			eye = `${id} hidden from the list and back`;
+		}
 		await tap('#hd-agents [data-agent="manage"]');
 		await page.waitForTimeout(1500);
 		const installed = await page.locator('#hd-agents [data-extension]').count();
-		let detail = `${installed} installed`;
+		let detail = `${installed} installed; ${eye}`;
 		let ok = (await page.locator('#hd-agents [data-agent="install"]').count()) > 0; // no extensions: the install entry at least
 		if (installed) {
 			const id = await page.locator('#hd-agents [data-extension]').first().getAttribute('data-extension');
@@ -596,54 +622,6 @@ async function checkDevice(target, ctx) {
 				ok: dirShown && onDisk && t === fileName,
 				detail: `folder ${dirShown ? 'in the tree' : 'missing'}; ${dirName}/${fileName} ${onDisk ? 'on disk' : 'missing'}; title "${t}"`,
 			};
-		});
-	}
-
-	// Background work an ended session left running (proxy/sessions.mjs: strayWork) is
-	// offered on the new page: a pill, a notice naming the program and its PID, a sentence
-	// to paste to the agent, and Hide, which tells the proxy. The proxy's answer is stood
-	// in for here (making a real orphan needs a page discarded mid-run).
-	if (!builtinMode) {
-		await step('left-work', async () => {
-			const fake = { root: 4242, rootStart: 1, pid: 4243, start: Date.now() - 10 * 60_000, cmd: '"C:\\venv\\Scripts\\python.exe" run_train.py --init model_s4000.pt', session: 'checkrun', endedAt: Date.now() };
-			let dismissed = null;
-			await page.route('**/__handide/sessions', async (route) => {
-				// A request still in flight when the step unroutes it ends up handled twice: harmless.
-				try {
-					const res = await route.fetch();
-					const json = await res.json().catch(() => ({ ok: true, agents: [] }));
-					await route.fulfill({ response: res, json: { ...json, left: dismissed === null ? [fake] : [] } });
-				} catch {}
-			});
-			await page.route('**/__handide/sessions/dismiss', (route) => {
-				dismissed = JSON.parse(route.request().postData() || '{}').pid ?? -1;
-				route.fulfill({ json: { ok: true } });
-			});
-			await page.evaluate(() => {
-				window.__hdCopied = '';
-				Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void (window.__hdCopied = text), readText: async () => '' } });
-				document.dispatchEvent(new Event('visibilitychange')); // the layer looks again when the page shows
-			});
-			try {
-				await page.locator('#hd-left:not([hidden])').waitFor({ timeout: 20_000 });
-				const pill = (await page.locator('#hd-left').innerText()).replace(/\s+/g, ' ');
-				await tap('#hd-left');
-				const item = page.locator('#hd-notice[data-left] .hd-left-item').first();
-				await item.waitFor({ timeout: 5000 });
-				const shown = (await item.innerText()).replace(/\s+/g, ' ');
-				await tap(item.locator('.hd-notice-open'));
-				await page.waitForTimeout(300);
-				const copied = await page.evaluate(() => window.__hdCopied);
-				await tap(item.locator('.hd-sheet-actions button').first()); // Hide
-				await page.waitForTimeout(500);
-				const gone = (await page.locator('#hd-notice[data-left]').count()) === 0 && (await page.locator('#hd-left').isHidden());
-				const ok = /python\.exe run_train\.py/.test(pill) && /PID 4243/.test(shown) && /4243/.test(copied) && /run_train\.py/.test(copied) && dismissed === 4243 && gone;
-				return { ok, detail: `pill "${pill.slice(0, 60)}", notice "${shown.slice(0, 60)}", copied ${copied ? 'yes' : 'no'}, hidden ${dismissed === 4243 && gone}` };
-			} finally {
-				await page.unroute('**/__handide/sessions').catch(() => {});
-				await page.unroute('**/__handide/sessions/dismiss').catch(() => {});
-				await page.evaluate(() => delete navigator.clipboard).catch(() => {});
-			}
 		});
 	}
 

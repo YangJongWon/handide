@@ -147,6 +147,20 @@ if (all.length) choose();
 // ---------------------------------------------------------------- notifications
 // Pushes from this PC's handide (proxy/push.mjs): shown as they come; a tap brings handide
 // to the front (or opens it) on what the notification is about.
+let historyWrite = Promise.resolve();
+function rememberPush(message) {
+	// Push events may overlap; serialize read/modify/write so none is overwritten.
+	historyWrite = historyWrite.catch(() => {}).then(async () => {
+		const cache = await caches.open('handide-notification-history');
+		const path = '/__handide/notification-history.json';
+		const response = await cache.match(path);
+		const saved = response ? await response.json().catch(() => []) : [];
+		const entry = { text: message.title || 'handide', detail: message.body || '', at: Date.now() };
+		await cache.put(path, new Response(JSON.stringify([entry, ...(Array.isArray(saved) ? saved : [])].slice(0, 100)), { headers: { 'content-type': 'application/json' } }));
+		for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) client.postMessage({ handide: 'notification-history' });
+	});
+	return historyWrite;
+}
 self.addEventListener('push', (event) => {
 	let m = {};
 	try {
@@ -155,12 +169,12 @@ self.addEventListener('push', (event) => {
 		m = { body: event.data ? event.data.text() : '' };
 	}
 	event.waitUntil(
-		self.registration.showNotification(m.title || 'handide', {
+		Promise.all([rememberPush(m).catch(() => {}), self.registration.showNotification(m.title || 'handide', {
 			body: m.body || '',
 			tag: m.tag || undefined,
 			icon: '/__handide/app-icon.png',
 			data: { url: m.url || '/' },
-		}),
+		})]),
 	);
 });
 

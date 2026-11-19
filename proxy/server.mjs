@@ -29,6 +29,7 @@ import { createPortForwarder } from './ports.mjs';
 import { createScreenLink } from './screen-link.mjs';
 import { CDN_PREFIX, createCdnProxy, useCdnProxy } from './cdn.mjs';
 import { createPush } from './push.mjs';
+import { createNotificationMail } from './notification-mail.mjs';
 import { importDesktopExtensions, removeImportedExtensions } from './extensions.mjs';
 import { createDeviceRouter, devicesCommand } from './devices.mjs';
 import { createPeerRelay, createProjectShare, rememberFolder, writeWorkspace } from './projects.mjs';
@@ -525,7 +526,7 @@ function freePort() {
 
 async function layerVersion() {
 	const hash = createHash('sha1');
-	for (const f of ['mobile.css', 'mobile.js', 'selectors.json', 'commands.json']) {
+	for (const f of ['mobile.css', 'mobile.js', 'notification-export.js', 'selectors.json', 'commands.json']) {
 		const s = await stat(join(LAYER_DIR, f)).catch(() => null);
 		hash.update(`${f}:${s?.mtimeMs ?? 0}`);
 	}
@@ -700,7 +701,7 @@ function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports,
 		if (ports?.handle(req, res)) return;
 		// VS Code's marketplace control list and the like, which the CDN serves to localhost pages only.
 		if (req.url.startsWith(CDN_PREFIX)) return void cdn.handle(req, res);
-		if (bridge && (pathname.startsWith('/__handide/bridge/') || ['/__handide/fs', '/__handide/git', '/__handide/sessions', '/__handide/sessions/release', '/__handide/sessions/dismiss', '/__handide/editor', '/__handide/editor/report'].includes(pathname))) return bridge.handleLayer(req, res, pathname);
+		if (bridge && (pathname.startsWith('/__handide/bridge/') || pathname.startsWith('/__handide/notifications/') || ['/__handide/fs', '/__handide/git', '/__handide/sessions', '/__handide/sessions/release', '/__handide/editor', '/__handide/editor/report'].includes(pathname))) return bridge.handleLayer(req, res, pathname);
 		if (req.url.startsWith(LAYER_PREFIX)) return serveLayer(req, res);
 
 		const { host, proto } = clientBase(req);
@@ -988,11 +989,9 @@ async function main() {
 	const sessions = createSessionKeeper({ upstreamPort, dataDir: opts.dataDir, log });
 	const camera = createCamera({ token: opts.token, log });
 	bridge.setAway(sessions.awayPids);
-	// agents: still working in an away page's extension host; left: background work an
-	// ended session left running (proxy/sessions.mjs: strayWork).
+	// Agents still working in a preserved extension host (proxy/sessions.mjs).
 	// mine: in an extension host this phone replaced, so this page takes it over at once.
-	bridge.layerRoute('/__handide/sessions', async (_, req) => ({ ok: true, agents: await sessions.awayAgents(phoneOf(req)), left: sessions.leftovers(phoneOf(req)) }));
-	bridge.layerRoute('/__handide/sessions/dismiss', async (body) => ({ ok: sessions.dismissLeft(Number(body?.pid)) }));
+	bridge.layerRoute('/__handide/sessions', async (_, req) => ({ ok: true, agents: await sessions.awayAgents(phoneOf(req)) }));
 	bridge.layerRoute('/__handide/sessions/release', async (body) => ({ ok: await sessions.release(String(body?.session ?? '')) }));
 	// handremote is told how this handide is reachable: it keeps its SYSTEM helper (lock
 	// screen, UAC) off behind a public link. Until the away-from-home link is up, the mode it
@@ -1000,6 +999,9 @@ async function main() {
 	let remoteMode = opts.remote;
 	const screen = createScreenLink({ token: opts.token, remoteMode: () => remoteMode, log });
 	const push = createPush({ dataDir: opts.dataDir, token: opts.token, log });
+	const notificationMail = await createNotificationMail({ dataDir: opts.dataDir });
+	bridge.layerRoute('/__handide/notifications/mail', (body, req) => req.method === 'GET' ? notificationMail.status() : req.method === 'POST' ? notificationMail.send(body) : { ok: false, error: 'method-not-allowed' });
+	bridge.layerRoute('/__handide/notifications/mail/settings', (body, req) => req.method === 'GET' ? notificationMail.status() : req.method === 'POST' ? notificationMail.save(body) : { ok: false, error: 'method-not-allowed' });
 	watchDownloadsForPush({ screen, push, log });
 	const server = createProxy({ upstreamPort, log, tls, selfSigned, token: opts.token, bridge, ports, devices, share, sessions, screen, camera, push });
 	server.on('error', (err) => {

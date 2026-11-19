@@ -16,9 +16,11 @@
     "start": "node proxy/server.mjs",
     "check": "node .claude/skills/mobilize-editor/scripts/check.mjs",
     "check:sessions": "node scripts/check-sessions.mjs",
+    "check:notifications": "node scripts/check-notifications.mjs",
+    "check:notification-mail": "node scripts/check-notification-mail.mjs",
     "check:webview": "node scripts/check-webview-host.mjs",
     "check:cdn": "node scripts/check-cdn.mjs",
-    "compat":"node .claude/skills/mobilize-editor/scripts/compat.mjs",
+    "compat": "node .claude/skills/mobilize-editor/scripts/compat.mjs",
     "installer": "node installer/build.mjs",
     "vsix": "node desktop/build.mjs",
     "version:check": "node scripts/version.mjs"
@@ -30,6 +32,7 @@
     "playwright": "^1.63.0"
   },
   "dependencies": {
+    "nodemailer": "^10.6.0",
     "qrcode": "^1.5.4",
     "selfsigned": "^5.5.0"
   }

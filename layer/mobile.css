@@ -160,6 +160,10 @@ html.hd-mobile #hd-menu {
 	left: 0;
 	right: 0;
 	bottom: 0;
+	max-height: calc(100dvh - env(safe-area-inset-top) - 16px);
+	box-sizing: border-box;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	z-index: 2700;
 	display: flex;
 	flex-direction: column;
@@ -361,6 +365,7 @@ html.hd-mobile #hd-notice {
 	-webkit-tap-highlight-color: transparent;
 }
 html.hd-mobile .hd-notice-card {
+	position: relative;
 	width: 100%;
 	max-width: 360px;
 	display: flex;
@@ -371,6 +376,15 @@ html.hd-mobile .hd-notice-card {
 	background: var(--hd-bg);
 	color: var(--hd-fg);
 	box-shadow: 0 6px 24px var(--hd-shadow);
+}
+html.hd-mobile .hd-notice-card > strong { padding-right: 36px; }
+html.hd-mobile .hd-notice-card .hd-notice-close {
+	position: absolute;
+	top: 4px;
+	right: 4px;
+	border: 0;
+	background: none;
+	color: inherit;
 }
 html.hd-mobile .hd-notice-card strong {
 	font-size: 16px;
@@ -802,7 +816,7 @@ html.hd-mobile #hd-keys [data-key='menu'] {
 }
 
 /* Notices */
-html.hd-mobile :is(#hd-notice, #hd-insecure, #hd-network) {
+html.hd-mobile :is(#hd-trust, #hd-insecure, #hd-network) {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -810,10 +824,10 @@ html.hd-mobile :is(#hd-notice, #hd-insecure, #hd-network) {
 	padding-bottom: max(8px, env(safe-area-inset-bottom));
 	font-size: 13px;
 }
-html.hd-mobile :is(#hd-notice, #hd-insecure, #hd-network)[hidden] {
+html.hd-mobile :is(#hd-trust, #hd-insecure, #hd-network)[hidden] {
 	display: none;
 }
-html.hd-mobile #hd-notice {
+html.hd-mobile #hd-trust {
 	background: var(--vscode-inputValidation-warningBackground, #5a4a00);
 	color: var(--vscode-inputValidation-warningForeground, var(--hd-fg));
 }
@@ -825,10 +839,10 @@ html.hd-mobile #hd-network {
 	background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
 	color: var(--vscode-inputValidation-errorForeground, var(--hd-fg));
 }
-html.hd-mobile :is(#hd-notice, #hd-network) span {
+html.hd-mobile :is(#hd-trust, #hd-insecure, #hd-network) span {
 	flex: 1;
 }
-html.hd-mobile :is(#hd-notice, #hd-network) button {
+html.hd-mobile :is(#hd-trust, #hd-insecure, #hd-network) button {
 	flex: none;
 	padding: 6px 12px;
 	border-radius: 6px;
@@ -1050,24 +1064,6 @@ html.hd-mobile .hd-sheet-actions button[type='submit'] {
 	background: var(--hd-btn-bg);
 	color: var(--hd-btn-fg);
 }
-html.hd-mobile #hd-toast {
-	position: fixed;
-	left: 50%;
-	bottom: calc(var(--hd-bottom, 0px) + 24px + env(safe-area-inset-bottom));
-	transform: translateX(-50%);
-	z-index: 2900;
-	max-width: calc(100vw - 32px);
-	padding: 10px 16px;
-	border-radius: 12px;
-	background: var(--hd-fg);
-	color: var(--hd-bg);
-	font-size: 14px;
-	box-shadow: 0 4px 12px var(--hd-shadow);
-}
-html.hd-mobile #hd-toast[hidden] {
-	display: none;
-}
-
 /* A localhost page shown over the code view; its bar opens it full screen in a tab. */
 html.hd-mobile #hd-preview {
 	position: fixed;
@@ -1206,10 +1202,8 @@ html.hd-mobile #hd-voice[hidden] {
 	display: none;
 }
 
-/* A saved phone image: tap to copy its path for an extension agent's input. */
-html.hd-mobile #hd-upload,
-html.hd-mobile #hd-away,
-html.hd-mobile #hd-left {
+/* Transient notifications: every one has an independent close button. */
+html.hd-mobile #hd-alerts {
 	position: fixed;
 	left: 50%;
 	top: calc(env(safe-area-inset-top) + 56px);
@@ -1217,53 +1211,155 @@ html.hd-mobile #hd-left {
 	z-index: 2900;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
-	max-width: calc(100vw - 32px);
-	padding: 10px 16px;
-	border: 0;
+	gap: 8px;
+	width: calc(100vw - 32px);
+	max-width: 360px;
+	pointer-events: none;
+}
+html.hd-mobile .hd-alert {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	box-sizing: border-box;
+	padding: 4px 4px 4px 14px;
 	border-radius: 14px;
 	background: var(--hd-fg);
 	color: var(--hd-bg);
-	font: 15px/1.4 var(--vscode-font-family, system-ui, sans-serif);
-	text-align: left;
+	font: 14px/1.4 var(--vscode-font-family, system-ui, sans-serif);
 	box-shadow: 0 4px 12px var(--hd-shadow);
+	pointer-events: auto;
 	-webkit-tap-highlight-color: transparent;
 }
-html.hd-mobile #hd-upload small,
-html.hd-mobile #hd-away small,
-html.hd-mobile #hd-left small {
-	font-size: 12px;
-	opacity: 0.75;
+html.hd-mobile #hd-toast {
+	position: fixed;
+	left: 50%;
+	bottom: calc(var(--hd-bottom, 0px) + 24px + env(safe-area-inset-bottom));
+	transform: translateX(-50%);
+	z-index: 2900;
+	width: max-content;
+	max-width: calc(100vw - 32px);
+	color: var(--hd-bg);
+}
+html.hd-mobile .hd-alert[hidden] { display: none; }
+html.hd-mobile .hd-alert .hd-alert-content {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 10px 0;
+	max-height: 24vh;
+	overflow-y: auto;
 	overflow-wrap: anywhere;
 }
-html.hd-mobile #hd-away {
-	top: calc(env(safe-area-inset-top) + 110px);
+html.hd-mobile .hd-alert button {
+	appearance: none;
+	border: 0;
+	margin: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
 }
-/* Background work an ended session left running (see showLeftWork): below the away pill. */
-html.hd-mobile #hd-left {
-	top: calc(env(safe-area-inset-top) + 164px);
+html.hd-mobile .hd-alert small { font-size: 12px; opacity: 0.75; }
+html.hd-mobile .hd-alert .hd-alert-close {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 10px;
 }
-html.hd-mobile .hd-left-item {
+html.hd-mobile .hd-alert-close:active { opacity: 0.6; }
+
+html.hd-mobile #hd-settings #hd-notification-open {
+	width: 100%;
+	border-radius: 12px;
+	background: var(--hd-key-bg);
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 0 14px;
+	font-size: 14px;
+	cursor: pointer;
+}
+html.hd-mobile #hd-notification-count { flex: 1; }
+html.hd-mobile #hd-notification-history {
+	position: fixed;
+	inset: 0;
+	z-index: 2850;
+	display: flex;
+	flex-direction: column;
+	padding-top: env(safe-area-inset-top);
+	padding-bottom: env(safe-area-inset-bottom);
+	box-sizing: border-box;
+	background: var(--hd-bg) !important;
+	color: var(--hd-fg);
+	font: 14px/1.4 var(--vscode-font-family, system-ui, sans-serif);
+}
+html.hd-mobile #hd-notification-history[hidden] { display: none; }
+html.hd-mobile #hd-notification-history button { appearance: none; border: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+html.hd-mobile .hd-notification-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--hd-border); }
+html.hd-mobile .hd-notification-head strong { flex: 1; font-size: 16px; }
+html.hd-mobile .hd-notification-toolbar { flex: none; display: flex; justify-content: flex-end; padding: 8px; }
+html.hd-mobile .hd-notification-toolbar { flex-wrap: wrap; gap: 0 4px; }
+html.hd-mobile #hd-notification-history .hd-notification-toolbar button {
+	min-height: 44px;
+	padding: 0 8px;
+	font-size: 12px;
+	color: var(--hd-muted);
+}
+html.hd-mobile .hd-notification-toolbar button:disabled { opacity: 0.5; }
+html.hd-mobile #hd-notification-history [data-history-action='export'],
+html.hd-mobile #hd-notification-history [data-history-action='email'] { padding: 0 10px; border-radius: 10px; background: var(--hd-bg); color: var(--hd-fg); }
+html.hd-mobile #hd-notification-history .hd-notification-toolbar [data-history-action='email'] { background: var(--hd-btn-bg); color: var(--hd-btn-fg); }
+html.hd-mobile .hd-notification-recipient { padding: 4px 14px 0; }
+html.hd-mobile .hd-notification-recipient > label,
+html.hd-mobile .hd-mail-settings label > span { display: block; margin-bottom: 6px; font-size: 12px; color: var(--hd-muted); }
+html.hd-mobile .hd-notification-recipient > div { display: flex; gap: 8px; }
+html.hd-mobile :is(.hd-notification-recipient, .hd-mail-settings) input,
+html.hd-mobile .hd-mail-settings select {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	min-height: 44px;
+	border: 1px solid var(--hd-border);
+	border-radius: 10px;
+	padding: 8px 10px;
+	background: var(--hd-bg);
+	color: var(--hd-fg);
+	font: 16px var(--vscode-font-family, system-ui, sans-serif);
+}
+html.hd-mobile .hd-notification-recipient button { flex: none; min-height: 44px; padding: 0 8px; font-size: 13px; }
+html.hd-mobile .hd-notification-mail { padding: 6px 14px 10px; }
+html.hd-mobile .hd-notification-mail small { display: block; font-size: 12px; color: var(--hd-muted); }
+html.hd-mobile .hd-notification-mail button { min-height: 44px; padding: 0; font-size: 12px; text-decoration: underline; }
+html.hd-mobile .hd-mail-settings { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; max-height: 65dvh; padding: 2px; }
+html.hd-mobile .hd-mail-settings .hd-mail-error:empty { display: none; }
+html.hd-mobile .hd-mail-settings .hd-mail-error { font-size: 13px; color: var(--vscode-errorForeground, #d93025); }
+html.hd-mobile #hd-notification-list {
+	flex: 1;
+	min-height: 0;
+	list-style: none;
+	margin: 0;
+	padding: 0 14px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+html.hd-mobile #hd-notification-list li {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	margin: 12px 0 0;
-	padding: 10px 0 0;
-	border-top: 1px solid var(--hd-border, rgba(127, 127, 127, 0.3));
-}
-html.hd-mobile .hd-left-item code {
-	font: 13px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace);
+	padding: 12px 0;
+	border-top: 1px solid var(--hd-border);
+	font-size: 14px;
 	overflow-wrap: anywhere;
+	white-space: pre-wrap;
 }
-html.hd-mobile .hd-left-item small {
-	font-size: 12px;
-	opacity: 0.75;
-}
-html.hd-mobile #hd-upload[hidden],
-html.hd-mobile #hd-away[hidden],
-html.hd-mobile #hd-left[hidden] {
-	display: none;
-}
+html.hd-mobile #hd-notification-list :is(small, time),
+html.hd-mobile #hd-notification-list .hd-notification-empty { font-size: 12px; color: var(--hd-muted); }
 
 /* ---------------------------------------------------------------- VS Code fixes [vscode-dom] */
 
@@ -1503,3 +1599,6 @@ html.hd-mobile #hd-link-drop-preview[data-side='top'] { inset: var(--hd-top, 0px
 html.hd-mobile #hd-link-drop-preview[data-side='bottom'] { inset: 50% 0 0 0; }
 html.hd-mobile #hd-link-drop-preview[data-side='left'] { inset: var(--hd-top, 0px) 50% 0 0; }
 html.hd-mobile #hd-link-drop-preview[data-side='right'] { inset: var(--hd-top, 0px) 0 0 50%; }
+
+/* An extension hidden from the agent list (the eye in "Manage extensions"): dimmed. */
+.hd-extension-hidden .hd-extension-main { opacity: 0.5; }

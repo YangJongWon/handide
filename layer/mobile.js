@@ -16,6 +16,7 @@
 //  - key chords bound by the companion extension (fallback when the bridge is down),
 //  - the DOM only to read layout state (selectors.json) and to insert text.
 const BASE = '/__handide/';
+import { notificationReport } from './notification-export.js';
 
 // ---------------------------------------------------------------- i18n
 //
@@ -70,6 +71,31 @@ const STRINGS = {
 		'settings.remote': 'PC remote icon',
 		'settings.camera': 'PC webcam icon',
 		'settings.push': 'Notifications (finished downloads…)',
+		'notifications.title': 'Notification history',
+		'notifications.empty': 'No notifications yet.',
+		'notifications.clear': 'Clear history',
+		'notifications.recent': 'Recent notifications · {1}',
+		'notifications.image': 'Image saved',
+		'notifications.export': 'Export file',
+		'notifications.email': 'Email file',
+		'notifications.recipient': 'Recipient email',
+		'notifications.recipientSaved': 'Recipient email saved',
+		'notifications.sender': 'Sender account',
+		'notifications.senderReady': 'Sender account configured',
+		'notifications.senderNeeded': 'Set up a sender account to email the file.',
+		'notifications.sending': 'Sending…',
+		'notifications.sent': 'The history file was sent to the mail server.',
+		'notifications.mailFailed': 'Could not send. Check the sender settings and try again.',
+		'notifications.authFailed': 'Mail sign-in failed. Check the username and app password.',
+		'notifications.settingsFailed': 'Could not save. Check the mail settings.',
+		'notifications.from': 'Sender email',
+		'notifications.host': 'SMTP server',
+		'notifications.port': 'Port',
+		'notifications.user': 'Username',
+		'notifications.password': 'Password / app password',
+		'notifications.passwordKeep': 'Leave blank to keep the saved password',
+		'notifications.security': 'Connection security',
+		'notifications.save': 'Save',
 		'push.on': 'Notifications on',
 		'push.off': 'Notifications off',
 		'push.denied': 'Notifications are blocked. Allow them in Settings → Notifications → handide.',
@@ -120,15 +146,6 @@ const STRINGS = {
 		'away.whenDone': 'When it is done',
 		'away.opened': 'Opened what {1} did while you were away',
 		'away.openFailed': 'Could not open the session ({1}).',
-		'left.pill': 'Still running from the previous page · {1}',
-		'left.title': 'Still running after the previous page ended',
-		'left.body': 'The previous page\'s session has ended, but these background processes, started while it was alive, are still running on the PC. An agent opened again here cannot see them: tell it before it starts the same work again.',
-		'left.started': 'started {1}',
-		'left.copy': 'Copy for the agent',
-		'left.copied': 'Copied. Paste it to the agent.',
-		'left.message': 'A background process from the previous session is still running on the PC: PID {1}, started {2}, command: {3}. Do not start it again; check this process and its log first.',
-		'left.hide': 'Hide',
-		'left.hideAll': 'Hide all',
 		'network.retrying': 'Reconnecting…',
 		'img.copied': 'Copied. Paste it into the agent input box.',
 		'sheet.terminal': 'Long-press here to paste → send to the terminal',
@@ -188,7 +205,9 @@ const STRINGS = {
 		'clip.pasted': 'Pasted.',
 		'ext.listFailed': 'The extension list could not be loaded.',
 		'ext.manageList': 'Manage extensions ›',
-		'ext.manageHint': 'Disable · uninstall · settings · install · reload',
+		'ext.manageHint': 'Show or hide · disable · uninstall · settings · install',
+		'ext.show': 'Show {1} in the list',
+		'ext.hide': 'Hide {1} from the list',
 		'ext.install': '＋ Install extension',
 		'ext.installHint': 'Find by name in the marketplace',
 		'ext.disabled': 'Disabled · {1}',
@@ -280,6 +299,31 @@ const STRINGS = {
 		'settings.remote': 'PC 원격 아이콘',
 		'settings.camera': 'PC 웹캠 아이콘',
 		'settings.push': '알림 (다운로드 완료 등)',
+		'notifications.title': '알림 이력',
+		'notifications.empty': '아직 알림이 없습니다.',
+		'notifications.clear': '이력 지우기',
+		'notifications.recent': '최근 알림 · {1}',
+		'notifications.image': '이미지 저장 완료',
+		'notifications.export': '파일 내보내기',
+		'notifications.email': '메일로 보내기',
+		'notifications.recipient': '받는 메일 주소',
+		'notifications.recipientSaved': '받는 메일 주소를 저장했습니다',
+		'notifications.sender': '발신 계정 설정',
+		'notifications.senderReady': '발신 계정 설정됨',
+		'notifications.senderNeeded': '파일을 메일로 보내려면 발신 계정을 설정하세요.',
+		'notifications.sending': '전송 중…',
+		'notifications.sent': '이력 파일을 메일 서버에 전달했습니다.',
+		'notifications.mailFailed': '보내지 못했습니다. 발신 계정을 확인한 뒤 다시 시도하세요.',
+		'notifications.authFailed': '메일 로그인에 실패했습니다. 아이디와 앱 비밀번호를 확인하세요.',
+		'notifications.settingsFailed': '저장하지 못했습니다. 메일 설정을 확인하세요.',
+		'notifications.from': '보내는 메일 주소',
+		'notifications.host': 'SMTP 서버',
+		'notifications.port': '포트',
+		'notifications.user': '사용자 이름',
+		'notifications.password': '비밀번호 / 앱 비밀번호',
+		'notifications.passwordKeep': '비워 두면 저장된 비밀번호 유지',
+		'notifications.security': '연결 보안',
+		'notifications.save': '저장',
 		'push.on': '알림이 켜졌습니다',
 		'push.off': '알림을 껐습니다',
 		'push.denied': '알림이 차단되어 있습니다. 설정 → 알림 → handide에서 허용하세요.',
@@ -330,15 +374,6 @@ const STRINGS = {
 		'away.whenDone': '끝나면 열기',
 		'away.opened': '자리를 비운 동안 {1}이(가) 한 작업을 열었습니다',
 		'away.openFailed': '세션을 열지 못했습니다 ({1}).',
-		'left.pill': '이전 화면의 작업이 아직 실행 중 · {1}개',
-		'left.title': '이전 화면이 끝난 뒤에도 실행 중인 작업',
-		'left.body': '이전 화면의 세션은 끝났지만, 그 세션이 살아 있는 동안 시작된 아래 백그라운드 작업은 PC에서 아직 돌고 있습니다. 여기서 다시 열린 에이전트는 이 작업을 볼 수 없으니, 같은 작업을 다시 시작하기 전에 알려 주세요.',
-		'left.started': '{1} 시작',
-		'left.copy': '에이전트에게 알릴 문장 복사',
-		'left.copied': '복사했습니다. 에이전트에게 붙여 넣으세요.',
-		'left.message': '이전 세션에서 시작된 백그라운드 작업이 PC에서 아직 실행 중입니다: PID {1}, {2} 시작, 명령: {3}. 다시 시작하지 말고 먼저 이 프로세스와 로그를 확인하세요.',
-		'left.hide': '숨기기',
-		'left.hideAll': '모두 숨기기',
 		'network.retrying': '다시 연결하는 중…',
 		'img.copied': '복사했습니다. 에이전트 입력창에 붙여넣으세요.',
 		'sheet.terminal': '여기에 길게 눌러 붙여넣기 → 터미널로 보내기',
@@ -398,7 +433,9 @@ const STRINGS = {
 		'clip.pasted': '붙여넣었습니다.',
 		'ext.listFailed': '확장 목록을 가져오지 못했습니다.',
 		'ext.manageList': '확장 관리 ›',
-		'ext.manageHint': '사용 안 함·제거·설정·설치·다시 불러오기',
+		'ext.manageHint': '목록 표시·숨김·사용 안 함·제거·설정·설치',
+		'ext.show': '{1}을(를) 목록에 표시',
+		'ext.hide': '{1}을(를) 목록에서 숨기기',
 		'ext.install': '＋ 확장 설치',
 		'ext.installHint': '마켓플레이스에서 이름으로 찾기',
 		'ext.disabled': '사용 안 함 · {1}',
@@ -490,6 +527,31 @@ const STRINGS = {
 		'settings.remote': 'PC リモートアイコン',
 		'settings.camera': 'PC ウェブカメラアイコン',
 		'settings.push': '通知 (ダウンロード完了など)',
+		'notifications.title': '通知履歴',
+		'notifications.empty': '通知はまだありません。',
+		'notifications.clear': '履歴を消去',
+		'notifications.recent': '最近の通知 · {1}',
+		'notifications.image': '画像を保存しました',
+		'notifications.export': 'ファイル出力',
+		'notifications.email': 'メールで送信',
+		'notifications.recipient': '送信先メールアドレス',
+		'notifications.recipientSaved': '送信先を保存しました',
+		'notifications.sender': '送信アカウント設定',
+		'notifications.senderReady': '送信アカウント設定済み',
+		'notifications.senderNeeded': 'メール送信には送信アカウントの設定が必要です。',
+		'notifications.sending': '送信中…',
+		'notifications.sent': '履歴ファイルをメールサーバーに送信しました。',
+		'notifications.mailFailed': '送信できませんでした。送信設定を確認してください。',
+		'notifications.authFailed': 'メール認証に失敗しました。ユーザー名とアプリパスワードを確認してください。',
+		'notifications.settingsFailed': '保存できませんでした。メール設定を確認してください。',
+		'notifications.from': '送信元メールアドレス',
+		'notifications.host': 'SMTP サーバー',
+		'notifications.port': 'ポート',
+		'notifications.user': 'ユーザー名',
+		'notifications.password': 'パスワード / アプリパスワード',
+		'notifications.passwordKeep': '空欄なら保存済みのパスワードを維持',
+		'notifications.security': '接続の暗号化',
+		'notifications.save': '保存',
 		'push.on': '通知をオンにしました',
 		'push.off': '通知をオフにしました',
 		'push.denied': '通知がブロックされています。設定 → 通知 → handide で許可してください。',
@@ -540,15 +602,6 @@ const STRINGS = {
 		'away.whenDone': '終わったら開く',
 		'away.opened': '離れている間の {1} の作業を開きました',
 		'away.openFailed': 'セッションを開けませんでした（{1}）。',
-		'left.pill': '前の画面の作業がまだ実行中 · {1}件',
-		'left.title': '前の画面が終わった後も実行中の作業',
-		'left.body': '前の画面のセッションは終了しましたが、そのセッションの間に始まった次のバックグラウンド処理は PC でまだ動いています。ここで開き直したエージェントからは見えないため、同じ作業を始め直す前に伝えてください。',
-		'left.started': '{1} 開始',
-		'left.copy': 'エージェントに伝える文をコピー',
-		'left.copied': 'コピーしました。エージェントに貼り付けてください。',
-		'left.message': '前のセッションで始めたバックグラウンド処理が PC でまだ実行中です: PID {1}、{2} 開始、コマンド: {3}。始め直さず、まずこのプロセスとログを確認してください。',
-		'left.hide': '非表示',
-		'left.hideAll': 'すべて非表示',
 		'network.retrying': '再接続中…',
 		'img.copied': 'コピーしました。エージェントの入力欄に貼り付けてください。',
 		'sheet.terminal': 'ここを長押しで貼り付け → ターミナルへ送信',
@@ -608,7 +661,9 @@ const STRINGS = {
 		'clip.pasted': '貼り付けました。',
 		'ext.listFailed': '拡張機能の一覧を取得できませんでした。',
 		'ext.manageList': '拡張機能の管理 ›',
-		'ext.manageHint': '無効化・アンインストール・設定・インストール',
+		'ext.manageHint': '一覧に表示・非表示・無効化・アンインストール・設定・インストール',
+		'ext.show': '{1} を一覧に表示',
+		'ext.hide': '{1} を一覧から隠す',
 		'ext.install': '＋ 拡張機能をインストール',
 		'ext.installHint': 'マーケットプレイスで名前から検索',
 		'ext.disabled': '無効 · {1}',
@@ -700,6 +755,31 @@ const STRINGS = {
 		'settings.remote': '电脑远程图标',
 		'settings.camera': '电脑摄像头图标',
 		'settings.push': '通知（下载完成等）',
+		'notifications.title': '通知历史',
+		'notifications.empty': '暂无通知。',
+		'notifications.clear': '清除历史',
+		'notifications.recent': '最近通知 · {1}',
+		'notifications.image': '图片已保存',
+		'notifications.export': '导出文件',
+		'notifications.email': '邮件发送',
+		'notifications.recipient': '收件邮箱',
+		'notifications.recipientSaved': '已保存收件邮箱',
+		'notifications.sender': '发件账户设置',
+		'notifications.senderReady': '已设置发件账户',
+		'notifications.senderNeeded': '请先设置发件账户以发送文件。',
+		'notifications.sending': '发送中…',
+		'notifications.sent': '历史文件已提交到邮件服务器。',
+		'notifications.mailFailed': '无法发送，请检查发件账户后重试。',
+		'notifications.authFailed': '邮件登录失败，请检查用户名和应用密码。',
+		'notifications.settingsFailed': '无法保存，请检查邮件设置。',
+		'notifications.from': '发件邮箱',
+		'notifications.host': 'SMTP 服务器',
+		'notifications.port': '端口',
+		'notifications.user': '用户名',
+		'notifications.password': '密码 / 应用密码',
+		'notifications.passwordKeep': '留空以保留已保存的密码',
+		'notifications.security': '连接安全',
+		'notifications.save': '保存',
 		'push.on': '通知已开启',
 		'push.off': '通知已关闭',
 		'push.denied': '通知被阻止。请在 设置 → 通知 → handide 中允许。',
@@ -750,15 +830,6 @@ const STRINGS = {
 		'away.whenDone': '完成后打开',
 		'away.opened': '已打开离开期间 {1} 完成的工作',
 		'away.openFailed': '无法打开会话（{1}）。',
-		'left.pill': '上一个页面的任务仍在运行 · {1} 个',
-		'left.title': '上一个页面结束后仍在运行的任务',
-		'left.body': '上一个页面的会话已结束，但它运行期间启动的以下后台进程仍在电脑上运行。在这里重新打开的代理看不到它们，请在它重新开始同样的工作之前告诉它。',
-		'left.started': '{1} 启动',
-		'left.copy': '复制给代理的说明',
-		'left.copied': '已复制，请粘贴给代理。',
-		'left.message': '上一个会话启动的后台进程仍在电脑上运行：PID {1}，{2} 启动，命令：{3}。不要重新启动，请先检查这个进程和它的日志。',
-		'left.hide': '隐藏',
-		'left.hideAll': '全部隐藏',
 		'network.retrying': '正在重新连接…',
 		'img.copied': '已复制。请粘贴到智能体输入框。',
 		'sheet.terminal': '长按此处粘贴 → 发送到终端',
@@ -818,7 +889,9 @@ const STRINGS = {
 		'clip.pasted': '已粘贴。',
 		'ext.listFailed': '无法获取扩展列表。',
 		'ext.manageList': '扩展管理 ›',
-		'ext.manageHint': '禁用·卸载·设置·安装',
+		'ext.manageHint': '在列表中显示·隐藏·禁用·卸载·设置·安装',
+		'ext.show': '在列表中显示 {1}',
+		'ext.hide': '从列表中隐藏 {1}',
 		'ext.install': '＋ 安装扩展',
 		'ext.installHint': '在应用市场中按名称查找',
 		'ext.disabled': '已禁用 · {1}',
@@ -1208,15 +1281,12 @@ async function deleteGalleryItem(item) {
 
 // Extension agents draw their input inside a webview the layer cannot type into. iOS only
 // lets a page write the clipboard during a tap, and the upload has awaited by now, so the
-// path stays on screen until a tap copies it.
+// a short-lived alert offers a tap to copy it; the gallery also keeps the image.
 function showUploaded(relative, reference) {
-	const pill = document.getElementById('hd-upload');
-	pill.replaceChildren(el('strong', {}, t('img.tapToCopy')), el('small', {}, relative));
-	pill.hidden = false;
-	pill.onclick = () => {
-		pill.hidden = true;
-		copyText(reference, t('img.copied'));
-	};
+	showAlert('hd-upload', t('img.tapToCopy'), {
+		detail: relative, historyText: t('notifications.image'), duration: 10_000,
+		action: () => copyText(reference, t('img.copied')),
+	});
 }
 
 /** Runs a VS Code command with arguments through the companion extension. */
@@ -1754,6 +1824,7 @@ function setLang(code) {
 	renderDrawer();
 	renderMenuHead();
 	renderDevices();
+	renderNotificationHistory();
 	if (voice.rec) renderVoice();
 }
 
@@ -1764,6 +1835,9 @@ function toggleSettings() {
 	panel.hidden = !open;
 	document.getElementById('hd-menu').dataset.panel = open ? 'settings' : '';
 	document.querySelector('#hd-menu [data-act="settings"]')?.setAttribute('aria-expanded', String(open));
+	if (open) renderNotificationHistory();
+	if (open) loadPushHistory();
+	if (open) loadNotificationMailSettings();
 }
 
 function buildSettings() {
@@ -1778,6 +1852,7 @@ function buildSettings() {
 		onOffRow('remote'),
 		onOffRow('camera'),
 		pushRow(),
+		buildNotificationHistory(),
 	);
 }
 
@@ -1861,6 +1936,7 @@ function followNotification(href) {
 	loadScreenStatus().then(() => showPreview(`${location.origin}${SCREEN_BASE}?download=${encodeURIComponent(download)}`));
 }
 navigator.serviceWorker?.addEventListener('message', (e) => e.data?.handide === 'notification' && followNotification(e.data.url));
+navigator.serviceWorker?.addEventListener('message', (e) => e.data?.handide === 'notification-history' && loadPushHistory());
 if (new URL(location.href).searchParams.has('hd-download')) {
 	const href = location.href;
 	const clean = new URL(location.href);
@@ -2270,14 +2346,18 @@ function row({ depth, iconName, label, onclick, onlongpress, dim, active }) {
 // finger is still down, and it then swallows every following tap.
 function installGestures() {
 	let start = null;
-	const ours = (e) => !!e.target.closest?.('#hd-drawer, #hd-scrim, #hd-menu, #hd-menu-scrim, #hd-fab, #hd-viewbar, #hd-gallery');
+	const ours = (e) => !!e.target.closest?.('#hd-drawer, #hd-scrim, #hd-menu, #hd-menu-scrim, #hd-fab, #hd-viewbar, #hd-gallery, #hd-notification-history');
 	const edge = (z) => z === 'leftEdge' || z === 'rightEdge';
 	const zoneOf = (e, t) => {
 		if (e.touches.length !== 1) return null;
+		if (e.target.closest('#hd-notification-history')) return null;
 		const free = !state.drawerOpen && !state.menuOpen;
 		if (free && t.clientX < 18) return 'leftEdge';
 		if (free && t.clientX > document.documentElement.clientWidth - 18 && state.view !== 'ai') return 'rightEdge';
 		if (state.drawerOpen && e.target.closest('#hd-drawer, #hd-scrim')) return 'drawer';
+		// Settings and its history list scroll normally; only the sheet's head/tiles
+		// use the swipe-down-to-close gesture.
+		if (state.menuOpen && e.target.closest('#hd-settings')) return null;
 		if (state.menuOpen && e.target.closest('#hd-menu')) return 'menu';
 		if (e.target.closest('#hd-viewbar')) return VIEW_BARS[state.view]?.side ?? null;
 		return null;
@@ -2468,14 +2548,36 @@ function partLabel(def) {
 
 // ---------------------------------------------------------------- agent picker (AI view)
 
+// Extensions whose views this phone leaves out of the agent list (Go's outline, C#'s project
+// details…): picked with the eye in "Manage extensions". VS Code's own views have no
+// extension id and always stay.
+const HIDDEN_AGENTS_KEY = 'handide.hiddenAgents';
+function hiddenAgents() {
+	try {
+		return new Set(JSON.parse(localStorage.getItem(HIDDEN_AGENTS_KEY) || '[]'));
+	} catch {
+		return new Set();
+	}
+}
+function setAgentHidden(id, hide) {
+	const set = hiddenAgents();
+	if (hide) set.add(id);
+	else set.delete(id);
+	try {
+		localStorage.setItem(HIDDEN_AGENTS_KEY, JSON.stringify([...set]));
+	} catch {}
+}
+
 // VS Code's activity bar and side bar tabs are hidden on the phone; this list of every
 // extension's views (Claude Code, Codex, Chat, and primary side bar / panel ones) replaces them.
 async function toggleAgents() {
 	const list = document.getElementById('hd-agents');
 	if (!list.hidden) return closeAgents();
 	state.managerStandalone = false;
-	const items = await loadAgents();
-	if (!items.length) return toast(t('ext.listFailed'));
+	const all = await loadAgents();
+	if (!all.length) return toast(t('ext.listFailed'));
+	const hidden = hiddenAgents();
+	const items = all.filter((a) => !a.extensionId || !hidden.has(a.extensionId));
 	const current = partLabel(VIEW_BARS.ai).toLowerCase();
 	list.replaceChildren(
 		...items.map((a) => {
@@ -2535,6 +2637,7 @@ async function toggleAgents() {
 async function showInstalled() {
 	const list = document.getElementById('hd-agents');
 	const items = (await bridgeCall('handide.installedExtensions')) || [];
+	const hidden = hiddenAgents();
 	// Opened from the agent list: as wide as that list was (long text wraps).
 	if (!state.managerStandalone && state.agentsWidth) list.style.width = `${state.agentsWidth}px`;
 	const manage = async (id, action) => {
@@ -2555,16 +2658,30 @@ async function showInstalled() {
 			}),
 			button({ class: 'hd-extension-action', 'data-agent': 'reload-all', 'aria-label': t('ext.reloadAll'), title: t('ext.reloadAllHint') }, icon('refresh'), reloadAllExtensions),
 		),
-		...items.map((x) =>
-			el(
+		...items.map((x) => {
+			// The eye: whether this extension's views are in the agent list on this phone.
+			const row = el(
 				'div',
-				{ class: 'hd-extension' },
+				{ class: `hd-extension${hidden.has(x.id) ? ' hd-extension-hidden' : ''}` },
 				button({ class: 'hd-agent hd-extension-main', 'data-extension': x.id }, [el('span', {}, x.title), el('small', {}, x.enabled ? x.id : t('ext.disabled', x.id))], () =>
 					manage(x.id, 'details'),
 				),
-				x.enabled ? button({ class: 'hd-extension-action', 'data-reload': x.id, 'aria-label': t('ext.reload') }, icon('refresh'), () => reloadExtension(x)) : null,
-			),
-		),
+			);
+			const eye = button({ class: 'hd-extension-action', 'data-visible': x.id }, null, () => {
+				setAgentHidden(x.id, !hiddenAgents().has(x.id));
+				paint();
+			});
+			const paint = () => {
+				const off = hiddenAgents().has(x.id);
+				eye.replaceChildren(icon(off ? 'eye-closed' : 'eye'));
+				eye.setAttribute('aria-pressed', String(!off));
+				eye.setAttribute('aria-label', t(off ? 'ext.show' : 'ext.hide', x.title));
+				row.classList.toggle('hd-extension-hidden', off);
+			};
+			paint();
+			row.append(eye);
+			return row;
+		}),
 		...(items.length ? [] : [el('p', { class: 'hd-empty' }, t('ext.none'))]),
 		// Pinned to the bottom like the agent list's "Manage extensions", while the list scrolls.
 		button({ class: 'hd-agent hd-agent-manage hd-agent-footer', 'data-agent': 'install' }, [el('span', {}, t('ext.install')), el('small', {}, t('ext.installHint'))], showMarketplace),
@@ -2845,13 +2962,227 @@ function placeViewbar() {
 	if (moved && def.side === 'bottom') placeFab();
 }
 
-let toastTimer;
+// Bounded, per-browser history survives reloads. Storage may be disabled on a phone;
+// notifications must still work in that case, with an in-memory history.
+const NOTIFICATION_KEY = 'handide.notifications';
+const NOTIFICATION_LIMIT = 100;
+let notificationHistory = [];
+let notificationStorage = true;
+let pushHistory = [];
+let historyRevision = 0;
+const PUSH_HISTORY_CACHE = 'handide-notification-history';
+const PUSH_HISTORY_PATH = '/__handide/notification-history.json';
+const validNotifications = (saved) => Array.isArray(saved) ? saved.filter((n) => n && typeof n.text === 'string' && Number.isFinite(n.at) && Math.abs(n.at) <= 8.64e15).slice(0, NOTIFICATION_LIMIT) : [];
+function readNotificationHistory() {
+	if (!notificationStorage) return notificationHistory;
+	try {
+		const saved = JSON.parse(localStorage.getItem(NOTIFICATION_KEY) || '[]');
+		notificationHistory = validNotifications(saved);
+	} catch {}
+	return notificationHistory;
+}
+
+// Pushes can arrive while this page is closed. The service worker keeps those in
+// its own cache, which this page merges with in-app notifications for display.
+async function loadPushHistory() {
+	const revision = historyRevision;
+	try {
+		const cache = await caches.open(PUSH_HISTORY_CACHE);
+		const response = await cache.match(PUSH_HISTORY_PATH);
+		const saved = validNotifications(response ? await response.json() : []);
+		if (revision !== historyRevision) return;
+		pushHistory = saved;
+		renderNotificationHistory();
+	} catch {} // cache storage is unavailable on an insecure origin or in some private tabs
+}
+
+function recordNotification(text, detail = '') {
+	notificationHistory = [{ text: String(text), detail: String(detail), at: Date.now() }, ...readNotificationHistory()].slice(0, NOTIFICATION_LIMIT);
+	try { localStorage.setItem(NOTIFICATION_KEY, JSON.stringify(notificationHistory)); } catch { notificationStorage = false; }
+	renderNotificationHistory(false);
+}
+
+const notificationMail = { settings: null, sending: false };
+function notificationEntries(read = true) {
+	return [...(read ? readNotificationHistory() : notificationHistory), ...pushHistory].sort((a, b) => b.at - a.at).slice(0, NOTIFICATION_LIMIT);
+}
+
+function exportNotificationHistory() {
+	const report = notificationReport(notificationEntries());
+	const url = URL.createObjectURL(new Blob([report.text], { type: 'text/plain;charset=utf-8' }));
+	const link = el('a', { href: url, download: report.filename });
+	document.body.append(link);
+	link.click();
+	link.remove();
+	setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function savedNotificationRecipient() {
+	try { return localStorage.getItem('handide.notificationEmail') || ''; } catch { return ''; }
+}
+
+function saveNotificationRecipient() {
+	const input = document.getElementById('hd-notification-email');
+	input.value = input.value.trim();
+	if (!input.reportValidity()) return false;
+	try { localStorage.setItem('handide.notificationEmail', input.value); } catch {}
+	return true;
+}
+
+async function loadNotificationMailSettings() {
+	const result = await api(`${BASE}notifications/mail`).catch(() => null);
+	if (!result?.ok) return;
+	notificationMail.settings = result;
+	setNotificationMailStatus(result.configured ? 'notifications.senderReady' : 'notifications.senderNeeded');
+}
+
+function setNotificationMailStatus(key) {
+	const status = document.getElementById('hd-notification-mail-status');
+	if (status) { status.dataset.i18n = key; status.textContent = t(key); }
+}
+
+async function sendNotificationHistory() {
+	if (notificationMail.sending || !saveNotificationRecipient()) return;
+	if (!notificationMail.settings?.configured) return showNotificationSender();
+	const entries = notificationEntries();
+	if (!entries.length) return;
+	const to = document.getElementById('hd-notification-email').value;
+	notificationMail.sending = true;
+	renderNotificationHistory(false);
+	setNotificationMailStatus('notifications.sending');
+	try {
+		const result = await api(`${BASE}notifications/mail`, { method: 'POST', body: { to, entries } });
+		setNotificationMailStatus(result?.ok ? 'notifications.sent' : result?.error === 'authentication-failed' ? 'notifications.authFailed' : 'notifications.mailFailed');
+	} catch { setNotificationMailStatus('notifications.mailFailed'); }
+	finally {
+		notificationMail.sending = false;
+		renderNotificationHistory(false);
+	}
+}
+
+function showNotificationSender() {
+	const settings = notificationMail.settings || {};
+	const field = (name, key, type, value, attrs = {}) => el('label', {},
+		el('span', {}, t(`notifications.${key}`)),
+		el('input', { name, type, value, required: true, ...attrs }));
+	const error = el('p', { class: 'hd-mail-error', role: 'status' });
+	const submit = el('button', { type: 'submit', class: 'hd-notice-open' }, t('notifications.save'));
+	const form = el('form', { class: 'hd-mail-settings', onsubmit: async (event) => {
+		event.preventDefault();
+		if (submit.disabled) return;
+		submit.disabled = true;
+		const data = new FormData(form);
+		try {
+			const result = await api(`${BASE}notifications/mail/settings`, { method: 'POST', body: {
+				host: String(data.get('host')).trim(), port: Number(data.get('port')), secure: data.get('security') === 'tls',
+				from: String(data.get('from')).trim(), user: String(data.get('user')).trim(), password: String(data.get('password')),
+			} });
+			if (!result?.ok) { error.textContent = t('notifications.settingsFailed'); return; }
+			notificationMail.settings = result;
+			setNotificationMailStatus('notifications.senderReady');
+			close();
+		} catch { error.textContent = t('notifications.settingsFailed'); }
+		finally { submit.disabled = false; }
+	} },
+		field('from', 'from', 'email', settings.from || '', { autocomplete: 'email' }),
+		field('host', 'host', 'text', settings.host || '', { autocapitalize: 'off', spellcheck: 'false', placeholder: 'smtp.example.com' }),
+		field('port', 'port', 'number', settings.port || 465, { min: 1, max: 65535, inputmode: 'numeric' }),
+		el('label', {}, el('span', {}, t('notifications.security')),
+			el('select', { name: 'security' }, el('option', { value: 'tls', selected: settings.secure !== false }, 'TLS (465)'), el('option', { value: 'starttls', selected: settings.secure === false }, 'STARTTLS (587)'))),
+		field('user', 'user', 'text', settings.user || '', { autocomplete: 'username', autocapitalize: 'off', spellcheck: 'false' }),
+		field('password', 'password', 'password', '', { autocomplete: 'new-password', required: !settings.passwordSet, placeholder: settings.passwordSet ? t('notifications.passwordKeep') : '' }),
+		error, el('div', { class: 'hd-sheet-actions' }, submit));
+	const close = showNotice(el('strong', {}, t('notifications.sender')), form);
+}
+
+function buildNotificationHistory() {
+	return el('div', { class: 'hd-notification-history' },
+		el('span', { class: 'hd-settings-label hd-settings-next', 'data-i18n': 'notifications.title' }, t('notifications.title')),
+		el('button', { id: 'hd-notification-open', type: 'button', 'aria-controls': 'hd-notification-history', onclick: openNotificationHistory },
+			icon('history'), el('span', { id: 'hd-notification-count' }), icon('chevron-right')));
+}
+
+function openNotificationHistory() {
+	document.activeElement?.blur?.();
+	document.getElementById('hd-notification-history').hidden = false;
+	renderNotificationHistory();
+	loadPushHistory();
+	loadNotificationMailSettings();
+}
+
+function closeNotificationHistory() {
+	document.getElementById('hd-notification-history').hidden = true;
+}
+
+function buildNotificationWindow() {
+	return el('section', { id: 'hd-notification-history', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hd-notification-title' },
+		el('div', { class: 'hd-notification-head' },
+			el('strong', { id: 'hd-notification-title', 'data-i18n': 'notifications.title' }, t('notifications.title')),
+			el('button', { type: 'button', class: 'hd-icon-btn', 'aria-label': t('aria.close'), 'data-i18n-aria': 'aria.close', onclick: closeNotificationHistory }, icon('close'))),
+			el('div', { class: 'hd-notification-toolbar' },
+				el('button', { type: 'button', 'data-history-action': 'export', 'data-i18n': 'notifications.export', onclick: exportNotificationHistory }, t('notifications.export')),
+				el('button', { type: 'button', 'data-history-action': 'email', 'data-i18n': 'notifications.email', onclick: sendNotificationHistory }, t('notifications.email')),
+				el('button', { type: 'button', 'data-history-action': 'clear', 'data-i18n': 'notifications.clear', onclick: async () => {
+					historyRevision++;
+					notificationHistory = [];
+					pushHistory = [];
+					try { localStorage.removeItem(NOTIFICATION_KEY); } catch { notificationStorage = false; }
+					renderNotificationHistory(false);
+					try { const cache = await caches.open(PUSH_HISTORY_CACHE); await cache.delete(PUSH_HISTORY_PATH); } catch {}
+				} }, t('notifications.clear'))),
+			el('form', { class: 'hd-notification-recipient', onsubmit: (event) => { event.preventDefault(); if (saveNotificationRecipient()) toast(t('notifications.recipientSaved')); } },
+				el('label', { for: 'hd-notification-email', 'data-i18n': 'notifications.recipient' }, t('notifications.recipient')),
+				el('div', {}, el('input', { id: 'hd-notification-email', type: 'email', required: true, inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', value: savedNotificationRecipient(), placeholder: 'name@example.com' }),
+					el('button', { type: 'submit', 'data-i18n': 'notifications.save' }, t('notifications.save')))),
+			el('div', { class: 'hd-notification-mail' }, el('small', { id: 'hd-notification-mail-status', role: 'status', 'data-i18n': 'notifications.senderNeeded' }, t('notifications.senderNeeded')),
+				el('button', { type: 'button', 'data-i18n': 'notifications.sender', onclick: showNotificationSender }, t('notifications.sender'))),
+			el('ol', { id: 'hd-notification-list' }),
+	);
+}
+
+function renderNotificationHistory(read = true) {
+	const list = document.getElementById('hd-notification-list');
+	if (!list) return;
+	const entries = notificationEntries(read);
+	document.getElementById('hd-notification-count').textContent = t('notifications.recent', entries.length);
+	for (const button of document.querySelectorAll('[data-history-action]')) button.disabled = !entries.length || notificationMail.sending;
+	list.replaceChildren(...(entries.length ? entries.map((n) =>
+		el('li', {}, el('span', {}, n.text), n.detail ? el('small', {}, n.detail) : null,
+			el('time', { datetime: new Date(n.at).toISOString() }, new Date(n.at).toLocaleString(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))),
+	) : [el('li', { class: 'hd-notification-empty' }, t('notifications.empty'))]));
+}
+window.addEventListener('storage', (e) => (e.key === NOTIFICATION_KEY || e.key === null) && renderNotificationHistory());
+
+const alertTimers = new Map();
+function dismissAlert(id) {
+	clearTimeout(alertTimers.get(id));
+	alertTimers.delete(id);
+	const box = document.getElementById(id);
+	if (box) box.hidden = true;
+}
+
+function showAlert(id, text, { detail = '', historyText = text, action, duration = 5000 } = {}) {
+	const box = document.getElementById(id);
+	if (!box) return;
+	dismissAlert(id);
+	recordNotification(historyText, detail);
+	const content = el(action ? 'button' : 'div', { class: 'hd-alert-content', ...(action ? { type: 'button', onclick: () => { dismissAlert(id); action(); } } : {}) },
+		el('span', {}, text), detail ? el('small', {}, detail) : null);
+	box.replaceChildren(content, el('button', { type: 'button', class: 'hd-alert-close', 'aria-label': t('aria.close'), 'data-i18n-aria': 'aria.close', onclick: () => dismissAlert(id) }, icon('close')));
+	box.dataset.expires = String(Date.now() + duration);
+	box.hidden = false;
+	alertTimers.set(id, setTimeout(() => dismissAlert(id), duration));
+}
+
+// A suspended phone may resume before its overdue timers run.
+function expireAlerts() {
+	for (const id of alertTimers.keys()) if (Number(document.getElementById(id)?.dataset.expires) <= Date.now()) dismissAlert(id);
+}
+window.addEventListener('pageshow', expireAlerts);
+document.addEventListener('visibilitychange', () => !document.hidden && expireAlerts());
+
 function toast(text) {
-	const t = document.getElementById('hd-toast');
-	t.textContent = text;
-	t.hidden = false;
-	clearTimeout(toastTimer);
-	toastTimer = setTimeout(() => (t.hidden = true), 3000);
+	showAlert('hd-toast', text);
 }
 
 // ---------------------------------------------------------------- viewport
@@ -3014,7 +3345,9 @@ function build() {
 	}
 	keys.append(button({ 'data-key': 'hideKeyboard', 'aria-label': t('aria.hideKeyboard'), 'data-i18n-aria': 'aria.hideKeyboard' }, icon('chevron-down'), () => document.activeElement?.blur?.()));
 
-	const insecure = el('div', { id: 'hd-insecure', hidden: window.isSecureContext, 'data-i18n': 'notice.insecure' }, t('notice.insecure'));
+	const insecure = el('div', { id: 'hd-insecure', hidden: window.isSecureContext },
+		el('span', { 'data-i18n': 'notice.insecure' }, t('notice.insecure')),
+		el('button', { type: 'button', 'aria-label': t('aria.close'), 'data-i18n-aria': 'aria.close', onclick: () => { insecure.hidden = true; relayout(); } }, icon('close')));
 	const network = el(
 		'div',
 		{ id: 'hd-network', hidden: true, role: 'status', 'aria-live': 'polite' },
@@ -3022,8 +3355,9 @@ function build() {
 		// Not a reload: a new page starts new extension hosts, and the agents' work in
 		// the kept ones would not be on it. VS Code reconnects this page by itself.
 		el('button', { type: 'button', id: 'hd-network-retry', 'data-i18n': 'action.reconnect' }, t('action.reconnect')),
+		el('button', { type: 'button', id: 'hd-network-close', 'aria-label': t('aria.close'), 'data-i18n-aria': 'aria.close' }, icon('close')),
 	);
-	const notice = el('div', { id: 'hd-notice', hidden: true });
+	const notice = el('div', { id: 'hd-trust', hidden: true });
 	const root = el('div', { id: 'hd-root' }, insecure, network, notice, buildTermInput(), keys);
 
 	const fab = el('button', { id: 'hd-fab', type: 'button', tabindex: '-1', 'aria-label': t('aria.menu'), 'data-i18n-aria': 'aria.menu' }, icon('menu'));
@@ -3125,15 +3459,14 @@ function build() {
 			),
 		),
 	);
-	const toastEl = el('div', { id: 'hd-toast', hidden: true, role: 'status' });
+	const toastEl = el('div', { id: 'hd-toast', class: 'hd-alert', hidden: true, role: 'status' });
 	const voicePill = el('div', { id: 'hd-voice', hidden: true, role: 'status', 'aria-live': 'polite', onclick: stopVoice });
-	const uploadPill = el('button', { id: 'hd-upload', type: 'button', hidden: true, 'aria-live': 'polite' });
-	const awayPill = el('button', { id: 'hd-away', type: 'button', hidden: true, 'aria-live': 'polite' });
-	const leftPill = el('button', { id: 'hd-left', type: 'button', hidden: true, 'aria-live': 'polite', onclick: () => showLeftWork() });
+	const uploadPill = el('div', { id: 'hd-upload', class: 'hd-alert', role: 'status', hidden: true, 'aria-live': 'polite' });
+	const awayPill = el('div', { id: 'hd-away', class: 'hd-alert', role: 'status', hidden: true, 'aria-live': 'polite' });
 	const agents = el('div', { id: 'hd-agents', hidden: true, role: 'menu', 'aria-label': t('aria.agents'), 'data-i18n-aria': 'aria.agents' });
 	const safe = el('div', { id: 'hd-safe', 'aria-hidden': 'true' });
 
-	document.body.append(safe, viewbar, agents, root, fab, menuScrim, menu, scrim, drawer, sheet, imageInput, galleryBox, toastEl, voicePill, uploadPill, awayPill, leftPill);
+	document.body.append(safe, viewbar, agents, root, fab, menuScrim, menu, scrim, drawer, sheet, imageInput, galleryBox, buildNotificationWindow(), toastEl, voicePill, el('div', { id: 'hd-alerts' }, uploadPill, awayPill));
 	renderDrawer();
 }
 
@@ -3144,10 +3477,18 @@ function watchNetwork() {
 	const banner = document.getElementById('hd-network');
 	let probing = false;
 	let failures = 0;
+	let dismissed = false;
 	const show = (online) => {
+		if (state.networkOnline && !online) recordNotification(t('notice.offline'));
+		if (online) dismissed = false;
 		state.networkOnline = online;
-		banner.hidden = online;
+		banner.hidden = online || dismissed;
 		requestAnimationFrame(relayout);
+	};
+	document.getElementById('hd-network-close').onclick = () => {
+		dismissed = true;
+		banner.hidden = true;
+		relayout();
 	};
 	const probe = async () => {
 		if (probing || document.visibilityState === 'hidden') return;
@@ -3188,7 +3529,7 @@ function watchNetwork() {
 // instead, this new page has new extension hosts: it lists the agents still working in
 // the old one, and once one is done (or needs an answer) opens that session here, so
 // what it did is on screen, and the old extension host is let go.
-const awayWork = { status: new Map(), opened: new Set(), asked: new Set(), timer: 0 };
+const awayWork = { notified: new Set(), opened: new Set(), asked: new Set(), timer: 0 };
 
 /**
  * A Claude agent still working in a page this phone replaced (`mine`): take it over now
@@ -3216,23 +3557,25 @@ async function watchAwayWork() {
 	if (document.visibilityState === 'visible' && state.bridge) {
 		const r = await api(`${BASE}sessions`).catch(() => null);
 		agents = (r?.agents ?? []).filter((a) => !awayWork.opened.has(a.sessionId));
-		renderLeftWork(r?.left ?? []);
 	}
-	const pill = document.getElementById('hd-away');
 	const name = (a) => (a.kind === 'claude' ? 'Claude' : a.kind);
 	const ready = agents.find((a) => a.status !== 'busy');
 	const shown = ready ?? agents[0];
-	if (!shown) pill.hidden = true;
+	if (!shown) dismissAlert('hd-away');
 	else {
-		const key = shown.status === 'busy' ? 'away.busy' : shown.status === 'idle' ? 'away.done' : 'away.waiting';
-		pill.replaceChildren(el('strong', {}, t(key, name(shown))), shown.name ? el('small', {}, shown.name) : '');
-		pill.hidden = false;
-		pill.onclick = () => (shown.status !== 'busy' ? openAwayWork(shown) : shown.mine ? askTakeOver(shown) : toast(t('away.stillBusy')));
+		const id = `${shown.sessionId}:${shown.status}`;
+		if (!awayWork.notified.has(id)) {
+			awayWork.notified.add(id); // a poll must not resurrect a dismissed or expired alert
+			const key = shown.status === 'busy' ? 'away.busy' : shown.status === 'idle' ? 'away.done' : 'away.waiting';
+			showAlert('hd-away', t(key, name(shown)), {
+				detail: shown.name || '',
+				action: () => shown.status !== 'busy' ? openAwayWork(shown) : shown.mine ? askTakeOver(shown) : toast(t('away.stillBusy')),
+			});
+		}
 	}
 	// Done (or waiting for an answer the old page can no longer show): open it here,
 	// unless the user is typing.
 	for (const a of agents) {
-		awayWork.status.set(a.sessionId, a.status);
 		if (a === ready && !state.keysOn) openAwayWork(a);
 	}
 	// Still working in a page this phone replaced: ask once, now or when it is done.
@@ -3241,84 +3584,10 @@ async function watchAwayWork() {
 	awayWork.timer = setTimeout(watchAwayWork, agents.length ? 5000 : 30_000);
 }
 
-// Background work (a training run started with nohup, ...) that an ended session left
-// running: the agent reopened here cannot see it and may start it again, as happened on
-// 2026-11-18. The proxy notes it when the old session ends (proxy/sessions.mjs).
-const leftWork = { list: [] };
-
-function renderLeftWork(list) {
-	leftWork.list = list;
-	const pill = document.getElementById('hd-left');
-	if (!pill) return;
-	pill.hidden = !list.length;
-	if (list.length) pill.replaceChildren(el('strong', {}, t('left.pill', list.length)), el('small', {}, shortCommand(list[0].cmd)));
-	else document.querySelector('#hd-notice[data-left]')?.remove();
-}
-
-/** "python.exe run_train.py --init model_tilt_s4000.pt" from a full command line. */
-function shortCommand(cmd) {
-	const m = /^\s*"([^"]+)"(.*)$|^\s*(\S+)(.*)$/.exec(cmd || '') || [];
-	const exe = (m[1] || m[3] || '').split(/[\\/]/).pop();
-	return `${exe}${m[2] ?? m[4] ?? ''}`.trim().slice(0, 160);
-}
-
-function leftTime(ms) {
-	const d = new Date(ms);
-	const today = new Date().toDateString() === d.toDateString();
-	return today ? d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) : d.toLocaleString(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
-function showLeftWork() {
-	let close = () => {};
-	const items = leftWork.list.map((w) => {
-		const when = leftTime(w.start);
-		const item = el(
-			'div',
-			{ class: 'hd-left-item' },
-			el('code', {}, shortCommand(w.cmd)),
-			el('small', {}, `PID ${w.pid} · ${t('left.started', when)}`),
-			el(
-				'div',
-				{ class: 'hd-sheet-actions' },
-				el('button', {
-					type: 'button',
-					onclick: async () => {
-						await api(`${BASE}sessions/dismiss`, { method: 'POST', body: { pid: w.pid } }).catch(() => null);
-						renderLeftWork(leftWork.list.filter((x) => x !== w));
-						item.remove();
-						if (!leftWork.list.length) close();
-					},
-				}, t('left.hide')),
-				el('button', { type: 'button', class: 'hd-notice-open', onclick: () => copyText(t('left.message', w.pid, when, shortCommand(w.cmd)), t('left.copied')) }, t('left.copy')),
-			),
-		);
-		return item;
-	});
-	// Several at once: one tap hides them all (they stay noted only until they end anyway).
-	const hideAll = async () => {
-		const all = leftWork.list;
-		await Promise.all(all.map((w) => api(`${BASE}sessions/dismiss`, { method: 'POST', body: { pid: w.pid } }).catch(() => null)));
-		renderLeftWork([]);
-		close();
-	};
-	close = showNotice(
-		el('strong', {}, t('left.title')),
-		el('p', {}, t('left.body')),
-		...items,
-		el(
-			'div',
-			{ class: 'hd-sheet-actions' },
-			leftWork.list.length > 1 ? el('button', { type: 'button', onclick: hideAll }, t('left.hideAll')) : null,
-			el('button', { type: 'button', onclick: () => close() }, t('action.ok')),
-		),
-	);
-	document.getElementById('hd-notice')?.setAttribute('data-left', '');
-}
-
 async function openAwayWork(a) {
 	if (awayWork.opened.has(a.sessionId)) return;
 	awayWork.opened.add(a.sessionId);
-	document.getElementById('hd-away').hidden = true;
+	dismissAlert('hd-away');
 	// The old CLI ends first: one process per conversation.
 	await api(`${BASE}sessions/release`, { method: 'POST', body: { session: a.session } }).catch(() => null);
 	const r = await api(`${BASE}bridge/call`, { method: 'POST', body: { command: 'claude-vscode.editor.open', args: [a.sessionId], timeoutMs: 30_000 } }).catch((err) => ({ ok: false, error: err.message }));
@@ -3486,16 +3755,22 @@ function openTrust() {
 
 // Restricted Mode disables the companion extension: bridge, views and file opening stop.
 function watchTrust() {
-	const notice = document.getElementById('hd-notice');
+	const notice = document.getElementById('hd-trust');
+	let dismissed = false;
+	let wasRestricted = false;
 	const update = () => {
 		const banner = document.querySelector(state.selectors.banner);
 		const restricted = !!banner && banner.getBoundingClientRect().height > 0 && /Restricted Mode/i.test(banner.textContent);
-		if (restricted === !notice.hidden) return;
-		notice.hidden = !restricted;
-		if (restricted) {
+		if (!restricted) dismissed = false;
+		if (restricted === wasRestricted) return;
+		wasRestricted = restricted;
+		notice.hidden = !restricted || dismissed;
+		if (restricted && !dismissed) {
+			recordNotification(t('trust.notice'));
 			notice.replaceChildren(
 				el('span', { 'data-i18n': 'trust.notice' }, t('trust.notice')),
 				button({ 'data-i18n': 'trust.manage' }, t('trust.manage'), openTrust),
+				button({ 'aria-label': t('aria.close'), 'data-i18n-aria': 'aria.close' }, icon('close'), () => { dismissed = true; notice.hidden = true; relayout(); }),
 			);
 		}
 		requestAnimationFrame(relayout);
@@ -3576,6 +3851,7 @@ function offerLink(href) {
 	const link = el('a', { href, target: '_blank', rel: 'noopener' }, el('b', {}, t('link.open')), el('small', {}, shownUrl(href)));
 	link.addEventListener('click', () => setTimeout(close));
 	const box = el('div', { id: 'hd-link', role: 'status' }, link, el('button', { type: 'button', 'aria-label': 'Close', onclick: close }, icon('close')));
+	recordNotification(t('link.open'), shownUrl(href));
 	document.body.append(box);
 	setTimeout(close, 20000);
 }
@@ -3666,7 +3942,10 @@ function openScreen() {
 /** A small card over the page; a tap outside it closes it. */
 function showNotice(...children) {
 	document.getElementById('hd-notice')?.remove();
-	const box = el('div', { id: 'hd-notice', role: 'dialog', 'aria-modal': 'true' }, el('div', { class: 'hd-notice-card' }, ...children));
+	const close = el('button', { type: 'button', class: 'hd-notice-close hd-icon-btn', 'aria-label': t('aria.close'), 'data-i18n-aria': 'aria.close', onclick: () => box.remove() }, icon('close'));
+	const card = el('div', { class: 'hd-notice-card' }, close, ...children);
+	const box = el('div', { id: 'hd-notice', role: 'dialog', 'aria-modal': 'true' }, card);
+	recordNotification(children.filter((c) => c?.matches?.('strong, p')).map((c) => c.textContent).join('\n'));
 	box.addEventListener('pointerdown', (e) => e.target === box && box.remove());
 	document.body.append(box);
 	return () => box.remove();
@@ -3886,6 +4165,7 @@ async function standDown(reason) {
 	document.head.append(style);
 	const info = await api(`${BASE}editor`).catch(() => null);
 	const build = info?.served?.version ?? info?.served?.commit?.slice(0, 10) ?? '?';
+	recordNotification(t('standdown.notice', build));
 	const box = el('div', { id: 'hd-standdown', role: 'alert' }, el('span', {}, t('standdown.notice', build)), el('button', { type: 'button', 'aria-label': 'Close', onclick: () => box.remove() }, '×'));
 	box.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:100000;display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:8px;background:#5c2b00;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.4)';
 	box.lastElementChild.style.cssText = 'flex:none;background:none;border:0;color:inherit;font-size:20px;line-height:1';
@@ -3913,6 +4193,7 @@ async function main() {
 	document.documentElement.lang = lang;
 	installViewportShim();
 	build();
+	loadPushHistory();
 	render();
 	installGestures();
 	installReturnFocus();
@@ -3931,10 +4212,13 @@ async function main() {
 		'keydown',
 		(e) => {
 			if (e.key !== 'Escape') return;
-			if (gallery.viewing) closeGalleryView();
+			if (document.querySelector('#hd-notice[role="dialog"]')) document.getElementById('hd-notice').remove();
+			else if (!document.getElementById('hd-notification-history').hidden) closeNotificationHistory();
+			else if (gallery.viewing) closeGalleryView();
 			else if (!document.getElementById('hd-gallery').hidden) closeGallery();
 			else if (state.menuOpen) closeMenu();
 			else if (state.drawerOpen) closeDrawer();
+			else for (const id of [...alertTimers.keys()]) dismissAlert(id);
 		},
 		true,
 	);

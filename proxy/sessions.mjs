@@ -62,64 +62,6 @@ export function phoneCookie(req, secure) {
 	return `${PHONE_COOKIE}=${randomBytes(18).toString('base64url')}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
 }
 
-// Work an agent started in the background outlives the session that started it. A
-// training run started with "nohup ... &" (or start /b, or a detached shell) has no
-// living parent once its shell exits, so ending the agent's process tree does not reach
-// it, and the agent opened again on the new page cannot see it either: on 2026-11-18
-// Claude Code reported "1 background shell command(s) orphaned", took a run still
-// writing its log for stopped, and started a second one; both died of memory 4 min later.
-// So when a kept session ends, the processes still running without a parent that started
-// while it was alive are written down, and the new page says so.
-const FILETIME_EPOCH_MS = 11644473600000;
-const startMs = (p) => (p?.start ? p.start / 1e4 - FILETIME_EPOCH_MS : 0);
-// Processes that are the editor, its servers, the agents themselves or Windows plumbing:
-// never "left-over work".
-const HOST_PROCESS = /handide|handremote|[\\/]\.vscode[\\/]|serve-web|server-main\.js|extensionHost|[\\/]claude(?:\.exe)?["\s]|[\\/]ClaudeCode[\\/]|\bconhost\.exe|\bWerFault\.exe|\bgit-credential/i;
-// What Windows and the user's own apps start by themselves, parentless too: browsers and
-// their background helpers (Edge's startup boost, "msedge.exe --no-startup-window
-// /prefetch:5", was reported as 7 left-over processes on 2026-11-19), updaters, Windows'
-// own hosts. Never an agent's background work.
-const NOT_WORK_EXE = /^(msedge|msedgewebview2|chrome|whale|firefox|brave|opera|vivaldi|iexplore|explorer|svchost|dllhost|runtimebroker|backgroundtaskhost|taskhostw|sihost|ctfmon|smartscreen|searchprotocolhost|searchfilterhost|searchindexer|searchapp|startmenuexperiencehost|shellexperiencehost|textinputhost|applicationframehost|systemsettings|lockapp|widgets|widgetservice|phoneexperiencehost|yourphone|gamebar\w*|onedrive|filecoauth|teams|ms-teams|msteams|outlook|olk|wmiprvse|audiodg|compattelrunner|musnotification\w*|usocoreworker|tiworker|trustedinstaller|wuauclt|\w*update\w*|\w*updater\w*|crashpad_handler|openwith|rundll32|wermgr)(\.exe)?$/i;
-// Chromium and Electron child processes and launch modes.
-const NOT_WORK_ARGS = /\s--type=|\s--no-startup-window\b|\s\/prefetch:\d|\s--from-installer\b|\s-ServerName:|\s-Embedding\b/i;
-const notWork = (cmd) => NOT_WORK_EXE.test(exeName(cmd)) || NOT_WORK_ARGS.test(` ${cmd || ''}`);
-
-// Launchers between a background command and the program doing the work.
-const WRAPPER = /^(nohup|uv|uvx|cmd|bash|sh|env|powershell|pwsh|wscript|cscript|timeout|start)(\.exe)?$/i;
-const exeName = (cmd) => (/^\s*"([^"]+)"|^\s*(\S+)/.exec(cmd || '') || []).slice(1).find(Boolean)?.split(/[\\/]/).pop() || '';
-
-/**
- * Parentless processes that started inside [since, until]: what a session left behind.
- * Each is reported as the program doing the work (the first process under the
- * nohup/uv/shell launchers), keyed by the parentless root so it can be checked later.
- */
-export function strayWork(procs, since, until) {
-	const byPid = new Map(procs.map((p) => [p.pid, p]));
-	const children = new Map();
-	for (const p of procs) {
-		if (!children.has(p.ppid)) children.set(p.ppid, []);
-		children.get(p.ppid).push(p);
-	}
-	const parentAlive = (p) => {
-		const parent = p.ppid > 4 && byPid.get(p.ppid);
-		return !!parent && parent.pid !== p.pid && (!p.start || !parent.start || parent.start <= p.start);
-	};
-	const out = [];
-	for (const root of procs) {
-		const t = startMs(root);
-		if (!t || t < since || t > until || !root.cmd || parentAlive(root) || HOST_PROCESS.test(root.cmd) || notWork(root.cmd)) continue;
-		let work = root;
-		for (let hops = 0; hops < 6 && WRAPPER.test(exeName(work.cmd)); hops++) {
-			const next = (children.get(work.pid) || []).filter((c) => !c.start || !work.start || c.start >= work.start).sort((a, b) => a.start - b.start)[0];
-			if (!next) break;
-			work = next;
-		}
-		if (HOST_PROCESS.test(work.cmd || '') || notWork(work.cmd)) continue;
-		out.push({ root: root.pid, rootStart: root.start, pid: work.pid, start: startMs(work) || t, cmd: String(work.cmd).slice(0, 400) });
-	}
-	return out;
-}
-
 /** Complete WebSocket frames out of a byte stream; `raw` is the frame as received. */
 class FrameReader {
 	chunks = [];
@@ -445,7 +387,6 @@ export function createSessionKeeper({ upstreamPort, dataDir, log, holdMs = Numbe
 			extensionHostPid(dataDir, this.token).then((pid) => (this.pid = pid));
 			this.holdTimer = setTimeout(() => {
 				log(`extension host session ${this.short} was away for ${Math.round(holdMs / 60_000)} min; letting it end`);
-				noteLeftWork(this);
 				this.close();
 			}, holdMs);
 			this.holdTimer.unref?.();
@@ -563,9 +504,6 @@ export function createSessionKeeper({ upstreamPort, dataDir, log, holdMs = Numbe
 		const agents = (await awayAgents()).filter((a) => a.session === s.short);
 		const end = (why) => {
 			log(`extension host session ${s.short} ended: this phone opened a newer page${why}`);
-			// No agent in it, so no agent's background work to look for: what strayWork would
-			// find is whatever else on this PC lost its parent meanwhile (a page reload in the
-			// phone check found another program's grep.exe and covered the screen with it).
 			s.close();
 		};
 		if (!agents.length) return end('');
@@ -586,49 +524,6 @@ export function createSessionKeeper({ upstreamPort, dataDir, log, holdMs = Numbe
 			release(s.short);
 		}, HANDOVER_MS);
 		s.holdTimer.unref?.();
-	}
-
-	// ---- work left running by sessions that ended (see strayWork)
-	const leftWork = new Map(); // root pid -> { ...stray, session, endedAt }
-	/** Looks, a moment after the session ends (its agents' trees are gone by then), for work it left. */
-	function noteLeftWork(s) {
-		const since = s.createdAt;
-		// Up to the next page's first connection: what its own agents start is theirs.
-		const next = [...sessions.values()].filter((x) => x !== s && x.createdAt > (s.awaySince || since)).map((x) => x.createdAt);
-		const until = next.length ? Math.min(Date.now(), ...next) : Date.now();
-		setTimeout(() => {
-			if (process.platform !== 'win32') return; // start times come from Win32_Process
-			const found = strayWork(listProcesses(), since, until);
-			for (const w of found) leftWork.set(w.root, { ...w, session: s.short, phone: s.phone, endedAt: Date.now() });
-			if (found.length) log(`extension host session ${s.short} left ${found.length} background process(es) running: ${found.map((w) => w.pid).join(', ')}`);
-		}, 2500).unref?.();
-	}
-	let leftCache = { at: 0, value: [] };
-	/**
-	 * The noted work still running (same pid, same start), newest first: for the phone whose
-	 * session left it (and work of pages from before the phone cookie, for any phone).
-	 */
-	function leftovers(phone = null) {
-		const mine = (w) => !w.phone || w.phone === phone;
-		return allLeftovers().filter(mine).map(({ phone: _, ...w }) => w);
-	}
-	function allLeftovers() {
-		if (!leftWork.size) return [];
-		if (Date.now() - leftCache.at < 4000) return leftCache.value;
-		const alive = new Map(listProcesses().map((p) => [p.pid, p]));
-		for (const [root, w] of leftWork) {
-			const r = alive.get(root);
-			const p = alive.get(w.pid);
-			if (!r || r.start !== w.rootStart || !p) leftWork.delete(root);
-		}
-		leftCache = { at: Date.now(), value: [...leftWork.values()].sort((a, b) => b.start - a.start) };
-		return leftCache.value;
-	}
-	/** The page has shown it; it stays noted only until it ends anyway. */
-	function dismissLeft(pid) {
-		for (const [root, w] of leftWork) if (w.pid === pid || root === pid) leftWork.delete(root);
-		leftCache.at = 0;
-		return true;
 	}
 
 	/** Extension host processes whose page is away (their companions should not take the phone's calls). */
@@ -691,12 +586,11 @@ export function createSessionKeeper({ upstreamPort, dataDir, log, holdMs = Numbe
 		for (const a of await awayAgents()) if (a.session === short) killTree(a.pid);
 		agentCache.at = 0;
 		log(`extension host session ${short} released: its work was opened on another page`);
-		noteLeftWork(s);
 		s.close();
 		return true;
 	}
 
 	const stats = () => [...sessions.values()].filter((s) => s.kept).map((s) => ({ token: s.short, pid: s.pid, away: !s.client, awaySince: s.awaySince || null }));
 
-	return { upgrade, awayPids, awayAgents, release, leftovers, dismissLeft, stats, close: () => sessions.forEach((s) => s.close()) };
+	return { upgrade, awayPids, awayAgents, release, stats, close: () => sessions.forEach((s) => s.close()) };
 }

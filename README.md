@@ -149,6 +149,14 @@ The menu on the phone then shows a **PCs** row: tap one to open that PC's VS Cod
 - **🎤 in the AI bar**: talk to the agent. Speech is recognized by the phone's browser (Chrome: Google, Safari: Apple) and typed into VS Code's chat input; for extension agents the text is copied, to paste into their input. Tap the mic again or the transcript to stop. The language follows the phone (`"voiceLang": "en-US"` in the config overrides it).
 - Word wrap on, no minimap, autosave after 1.5 s.
 
+## Export and email notification history
+
+Open the floating menu → Settings → **Notification history** to export all retained entries (up to 100) as a UTF-8 `.txt` file, including timestamps and full text. Save a **Recipient email** to reuse it next time.
+
+To send the file, open **Sender account** and enter your mail service's SMTP server, port, connection security, sender address, username and password or app password. **Email file** sends the same report format as an attachment to that single recipient.
+
+Sender settings stay in `notification-mail.json` in the running PC's handide data directory. The saved password is never returned to the browser; leave the password field blank when editing to retain it. The recipient address is saved in the browser.
+
 ## Customize
 
 `~/.handide/layer.config.json` (created on first run; reload the page to apply):
@@ -292,7 +300,7 @@ The layer's recorded test target is VS Code CLI 1.138.0 on Windows. Check `check
 
 - A few layout commands the companion uses are internal to VS Code. `npm run compat` flags untested versions and `npm run check` confirms them.
 - `serve-web` can download a newer VS Code web server than your desktop version, so the phone may run a newer VS Code than the one you tested with.
-- A phone browser in the background drops its connection. On Windows the editor server ends the extension host as soon as that happens (`renderer closed the socket` in its log), so the proxy keeps the editor server's end of each extension host connection open (`proxy/sessions.mjs`, up to 3 h, `HANDIDE_SESSION_HOLD_MS`) and joins the page to it again when it reconnects: agents keep working while the phone is away and the page shows their progress when it is back. When the browser discarded the page instead, the new page shows Claude Code's work from the old one and opens that conversation when it is done. Background work the old session started that is still running on the PC (a training run started with `nohup`, say) is listed there too, with its command and PID and a sentence to paste to the agent: the agent opened again cannot see it and might start it a second time. Checked in Chromium with closed and with stalled (half-open) connections, and with a page discarded and opened again; WebKit engine checks do not test the iOS lifecycle.
+- A phone browser in the background drops its connection. On Windows the editor server ends the extension host as soon as that happens (`renderer closed the socket` in its log), so the proxy keeps the editor server's end of each extension host connection open (`proxy/sessions.mjs`, up to 3 h, `HANDIDE_SESSION_HOLD_MS`) and joins the page to it again when it reconnects: agents keep working while the phone is away and the page shows their progress when it is back. When the browser discarded the page instead, the new page shows Claude Code's work from the old one and opens that conversation when it is done. Checked in Chromium with closed and with stalled (half-open) connections, and with a page discarded and opened again; WebKit engine checks do not test the iOS lifecycle.
 
 </details>
 
