@@ -14,7 +14,8 @@ export function accessInfo({ host, port, token, tls, remote }) {
 				.filter((a) => !(remote && a.tailscale)) // the ts.net name supersedes the raw tailnet IP
 				.map((a) => ({ url: `${scheme}://${a.ip}:${port}${path}`, label: a.tailscale ? 'Tailscale' : a.name }));
 	const links = remote
-		? [{ url: `${remote.url}${path}`, label: remote.public ? '어디서나' : '어디서나 (Tailscale 앱)', remote: true, public: remote.public }, ...lan]
+		? [{ url: `${remote.url}${path}`, label: remote.public ? 'handide · 공개 링크' : 'handide · Tailscale (주 접속)', remote: true, public: remote.public, named: !!remote.named },
+			...(remote.alternates || []).map((link) => ({ ...link, url: `${link.url}${path}`, remote: true })), ...lan]
 		: lan;
 	return { local, scheme, port, localUrl: `${scheme}://localhost:${port}${path}`, links };
 }
@@ -81,8 +82,8 @@ export async function renderConnectPage(info, { selfSigned } = {}) {
 		: !targets.length
 			? `<h1>LAN 주소를 찾지 못했습니다</h1>
 			<p class="lead">PC가 Wi-Fi나 유선 네트워크에 연결돼 있는지 확인한 뒤 handide를 다시 실행하세요.</p>`
-			: `<h1>폰 카메라로 QR을 찍으세요</h1>
-			<p class="lead">${!remote ? '폰과 이 PC가 같은 Wi-Fi에 있어야 합니다.' : targets[0].public ? '집 밖에서도 접속됩니다. 폰에 따로 설치할 것은 없습니다.' : '폰에서 Tailscale 앱이 켜져 있으면(이 PC와 같은 계정) 집 밖에서도 접속됩니다.'}</p>
+			: `<h1>handide 연결</h1>
+			<p class="lead">내 VS Code와 개발 프로젝트를 휴대폰에서 엽니다. ${!remote ? '같은 Wi-Fi용 보조 주소입니다. 주 접속인 Tailscale은 아래에서 설정하세요.' : targets[0].public ? '공개 접속 링크입니다.' : '주 접속은 Tailscale입니다. 집에서도 외부에서도 같은 주소를 사용하세요.'} 폰 카메라로 QR을 찍으세요.</p>
 			${targets.length > 1 ? `<div class="tabs" role="tablist">${tabs}</div>` : ''}
 			${panels}
 			<ol class="steps">
@@ -129,7 +130,7 @@ export async function renderConnectPage(info, { selfSigned } = {}) {
 </head>
 <body>
 <main>
-	<p class="brand">handide</p>
+	<p class="brand">handide · 개발 환경</p>
 	${body}
 </main>
 <script>

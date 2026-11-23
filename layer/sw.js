@@ -17,12 +17,17 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('fetch', (event) => {
 	const req = event.request;
 	if (req.mode !== 'navigate' || new URL(req.url).pathname !== '/') return;
+	// Token login must hit the network as a normal navigation. If the SW fetches it, a
+	// missing/expired cookie or a 403 from serve-web is shown as "PC not answering", and
+	// Safari sometimes fails to keep the ?tkn= redirect cookies from that fetch.
+	if (new URL(req.url).searchParams.has('tkn')) return;
 	event.respondWith(load(req));
 });
 
 // Answers no editor comes from: a refused token (on 2026-10-23 the editor server refused
 // every request with 403 while it kept running), and handide or the editor server down
-// or starting behind a tunnel that is up (5xx).
+// or starting behind a tunnel that is up (5xx). A 403 with no cookie is usually "open the
+// QR / ?tkn= link", not a dead PC — load() still shows the fallback, with a clearer hint.
 const broken = (status) => status === 403 || status >= 500;
 
 async function load(req) {
@@ -45,6 +50,7 @@ const TEXT = {
 	en: {
 		title: 'This PC is not answering',
 		broken: 'This PC answered with an error ({1}).',
+		auth: 'Open the full link from the PC QR page (it contains ?tkn=…). A bookmark without the token looks like this.',
 		looking: 'Checking which PC is on…',
 		none: 'No other PCs are known yet. Start handide on this PC, then retry.',
 		opening: 'Opening {1}…',
@@ -57,6 +63,7 @@ const TEXT = {
 	ko: {
 		title: '이 PC가 응답하지 않습니다',
 		broken: '이 PC가 오류로 응답했습니다 ({1}).',
+		auth: 'PC의 QR 페이지에 있는 전체 링크(?tkn=… 포함)로 여세요. 토큰 없는 북마크면 이 화면이 납니다.',
 		looking: '어느 PC가 켜져 있는지 확인하는 중…',
 		none: '아직 알려진 다른 PC가 없습니다. 이 PC에서 handide를 실행한 뒤 다시 시도하세요.',
 		opening: '{1} 여는 중…',
@@ -84,6 +91,7 @@ function page(pcs, selfLink, selfName, reason) {
 <style>body{font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:36em;margin:auto;color-scheme:light dark}a{font-weight:600}small{opacity:.7}</style>
 <h1 style="font-size:20px">${esc(text.title)}</h1>
 ${reason ? `<p>${esc(text.broken.replace('{1}', reason))}</p>` : ''}
+${reason === 403 ? `<p>${esc(text.auth)}</p>` : ''}
 <p id="status">${esc(known ? text.looking : text.none)}</p>
 <ul>${list}</ul><p><a href="${esc(self.link)}" id="retry">${esc(text.retry)}</a></p>
 <script>

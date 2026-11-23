@@ -52,6 +52,7 @@ export async function startProxy({ mode = 'extension', editor, host, runDir = OU
 	else args.push('--local'); // checks use http://localhost (+ adb reverse on Android)
 	const child = spawn(process.execPath, args, { cwd: ROOT, windowsHide: true });
 	let log = '';
+	let startupTimer;
 	const ready = await new Promise((ok) => {
 		const onData = (b) => {
 			log += b;
@@ -60,8 +61,8 @@ export async function startProxy({ mode = 'extension', editor, host, runDir = OU
 		child.stdout.on('data', onData);
 		child.stderr.on('data', onData);
 		child.on('exit', () => ok(false));
-		setTimeout(() => ok(false), 180_000);
-	});
+		startupTimer = setTimeout(() => ok(false), 180_000);
+	}).finally(() => clearTimeout(startupTimer));
 	if (!ready) {
 		killTree(child);
 		throw new Error(`proxy did not start:\n${log}`);

@@ -8,6 +8,7 @@ import { writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import { join } from 'node:path';
 import os from 'node:os';
+import { configuredAppAddress } from './app-address.mjs';
 
 const CANDIDATES = {
 	win32: ['C:\\Program Files\\Tailscale\\tailscale.exe', 'C:\\Program Files (x86)\\Tailscale\\tailscale.exe'],
@@ -90,7 +91,7 @@ async function readStatus(cli) {
 	const status = await run(cli, ['status', '--json']);
 	try {
 		const json = JSON.parse(status.out);
-		return { state: json.BackendState, dnsName: json.Self?.DNSName?.replace(/\.$/, '') };
+		return { state: json.BackendState, dnsName: json.Self?.DNSName?.replace(/\.$/, ''), tags: json.Self?.Tags || [] };
 	} catch {
 		return { state: 'NoState' };
 	}
@@ -108,13 +109,21 @@ async function statusJson(cli) {
 	}
 }
 
+// A tagged Service host has a machine identity, not a personal account. A missing or
+// zero user ID must never make unrelated tagged machines count as the same owner.
+export function personalTailnetOwner(status) {
+	const self = status?.Self;
+	return self?.UserID && !self.Tags?.length ? self.UserID : null;
+}
+
 /** The other computers signed in with this PC's account, online now: where handide may run. */
 export async function tailnetPeers() {
 	const cli = await findCli();
 	const json = cli && (await statusJson(cli));
-	if (json?.BackendState !== 'Running') return [];
+	const owner = personalTailnetOwner(json);
+	if (json?.BackendState !== 'Running' || !owner) return [];
 	return Object.values(json.Peer || {})
-		.filter((p) => p.Online && p.UserID === json.Self?.UserID && COMPUTER_OS.has(p.OS))
+		.filter((p) => p.Online && !p.Tags?.length && p.UserID === owner && COMPUTER_OS.has(p.OS))
 		.map((p) => ({ name: (p.DNSName || '').split('.')[0] || p.HostName, ip: (p.TailscaleIPs || []).find((ip) => TAILNET_V4.test(ip)) }))
 		.filter((p) => p.ip);
 }
@@ -130,7 +139,9 @@ export async function sameTailnetOwner(ip) {
 	if (!cli) return false;
 	const [status, who] = await Promise.all([statusJson(cli), run(cli, ['whois', '--json', ip], { timeout: 5000 })]);
 	try {
-		return status?.Self?.UserID !== undefined && JSON.parse(who.out).UserProfile?.ID === status.Self.UserID;
+		const owner = personalTailnetOwner(status);
+		const peer = JSON.parse(who.out);
+		return !!owner && !peer.Node?.Tags?.length && peer.UserProfile?.ID === owner;
 	} catch {
 		return false;
 	}
@@ -187,17 +198,24 @@ async function publish(cli, verb, target, log, dnsName) {
  * not-installed, signed-out, not-running, taken (another handide or program has the
  * address) or failed.
  */
-export async function startTailscale({ port, tls, log, private: tailnetOnly }) {
+export async function startTailscale({ port, tls, log, private: tailnetOnly, service = process.env.HANDIDE_TAILSCALE_SERVICE || 'handide' }) {
 	const cli = await findCli();
 	if (!cli) return { code: 'not-installed', reason: 'not installed' };
-	const { state, dnsName } = await readStatus(cli);
+	const { state, dnsName, tags } = await readStatus(cli);
 	if (state !== 'Running' || !dnsName) {
 		return state === 'NeedsLogin' ? { code: 'signed-out', reason: 'signed out, run "handide remote"' } : { code: 'not-running', reason: `state ${state || 'unknown'}` };
 	}
+	// A tagged PC (needed for the app-name address) is owned by the tag, not by an account:
+	// devices.mjs only trusts PCs of this PC's own account, so it finds none from here.
+	if (tags?.length) log(`this PC has Tailscale tags (${tags.join(', ')}): your other PCs are not found by themselves; add them with "handide devices add". See docs/tailscale-app-addresses.md.`);
 
 	// The LAN port speaks TLS with a self-signed certificate, hence https+insecure.
 	const target = `${tls ? 'https+insecure' : 'http'}://127.0.0.1:${port}`;
 	const url = `https://${dnsName}`;
+	let serveStatus;
+	try { serveStatus = JSON.parse((await run(cli, ['serve', 'status', '--json'], { timeout: 5000 })).out); } catch {}
+	const configured = await configuredAppAddress({ app: 'handide', dnsName, port, tls, service, serveStatus, log });
+	if (configured) return configured;
 	const taken = await addressTakenBy(cli, dnsName, target);
 	if (taken) return { code: 'taken', reason: `${url} already forwards to ${taken}`, hint: 'phones reach this handide on the LAN; stop the other one to give this one the address' };
 	if (!tailnetOnly) {

@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handideVersion } from '../scripts/version.mjs';
+import { pruneRuntime } from '../scripts/prune-runtime.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -40,6 +41,8 @@ const app = join(STAGE, 'app');
 for (const entry of APP_ENTRIES) if (existsSync(join(ROOT, entry))) cpSync(join(ROOT, entry), join(app, entry), { recursive: true });
 log('installing handide runtime dependencies...');
 run('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], app);
+const pruned = pruneRuntime(app);
+log(`removed ${pruned.files} metadata files (${pruned.bytes} bytes)`);
 
 const file = join(OUT, `${manifest.name}-${manifest.version}.vsix`);
 run('npx', ['--yes', '@vscode/vsce@latest', 'package', '--no-dependencies', '-o', `"${file}"`], STAGE);

@@ -33,6 +33,34 @@ html.hd-mobile body {
 	box-sizing: border-box;
 }
 
+/* Do not expose VS Code's restored desktop split while the mobile layout starts.
+ * The floating menu stays usable above this screen. */
+html.hd-mobile #hd-startup {
+	position: fixed;
+	inset: 0;
+	z-index: 2350;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	background: var(--hd-surface);
+	color: var(--hd-fg);
+	font: 15px/1.5 system-ui, sans-serif;
+}
+html.hd-mobile .hd-startup-spinner {
+	width: 28px;
+	height: 28px;
+	border: 3px solid var(--hd-border);
+	border-top-color: var(--hd-accent);
+	border-radius: 50%;
+	animation: hd-startup-spin 1s linear infinite;
+}
+@keyframes hd-startup-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+	html.hd-mobile .hd-startup-spinner { animation: none; }
+}
+
 /* Measures the top inset for mobile.js. */
 html.hd-mobile #hd-safe {
 	position: fixed;
@@ -661,6 +689,25 @@ html.hd-mobile .hd-extension {
 html.hd-mobile .hd-extension-main {
 	min-width: 0;
 }
+html.hd-mobile .hd-agent-order-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
+html.hd-mobile .hd-agent-drag {
+	align-self: stretch;
+	appearance: none;
+	border: 0;
+	border-radius: 7px;
+	padding: 0;
+	background: none;
+	color: var(--hd-muted);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+html.hd-mobile .hd-agent-drag .codicon { font-size: 16px; }
+html.hd-mobile #hd-agents.hd-agent-reordering { scroll-snap-type: none; }
+html.hd-mobile .hd-agent-dragging { outline: 1px solid var(--hd-accent); border-radius: 8px; opacity: 0.75; }
+html.hd-mobile .hd-agent-dragging .hd-agent-drag { cursor: grabbing; }
 html.hd-mobile .hd-extension-action {
 	margin-right: 6px;
 	padding: 7px 9px;

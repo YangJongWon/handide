@@ -56,9 +56,11 @@ cd ~/my-project
 handide
 ```
 
-**3. 폰 카메라로 QR 촬영** (같은 Wi-Fi). 터미널 QR이 작으면 PC 브라우저에서 **http://localhost:9000/__handide/connect** 를 열면 크게 보입니다.
+**3. Tailscale 연결 설정.** 기존처럼 `handide remote`로 설치·로그인하고 `handide`를 실행합니다. 관리자 API 키나 태그 등록은 필요하지 않습니다. `handide remote setup`도 사용할 수 있고, `handide remote status`로 연결을 확인합니다. [연결 명령 안내](docs/tailscale-app-addresses.md)
 
-처음 한 번은 인증서 경고를 넘기세요(handide가 PC용 HTTPS 인증서를 직접 만들기 때문).
+폰에서도 같은 계정으로 Tailscale을 켜고 **handide · Tailscale** 링크나 QR을 사용하세요. 기본 주 주소는 `https://<PC이름>.<tailnet>.ts.net`입니다.
+
+`localhost`는 휴대폰 접속 주소가 아닙니다. PC에서 QR을 크게 보는 보조 설정 페이지는 `http://localhost:9000/__handide/connect`입니다. 같은 Wi-Fi용 LAN 주소로 접속할 때만 자체 인증서 경고가 나타날 수 있습니다.
 
 <details>
 <summary>인증서 경고 넘기는 법</summary>
@@ -148,6 +150,10 @@ handide devices add laptop "https://192.168.0.12:9000/?tkn=..."
 - **AI·확장 드로어에서 모든 확장의 화면을 엽니다**: 에이전트(Claude Code, Codex, VS Code Chat 등)뿐 아니라 원래 기본 사이드바나 패널에 있는 확장도 됩니다. 바의 이름을 탭해 고르고, 확장 자체 버튼(새 채팅, 기록, 새로고침)은 옆에 그대로 있습니다. VS Code에는 기본 사이드바 전체 화면이 없어서, 그런 확장은 보는 동안 보조 사이드바로 옮겼다가 다른 걸 고르면 제자리로 돌려놓습니다.
 - **AI 바의 🎤**: 에이전트에게 말로 입력합니다. 폰 브라우저가 음성을 인식해(크롬은 Google, Safari는 Apple) VS Code 채팅 입력창에 넣어 줍니다. 확장 에이전트는 텍스트를 복사해 주니 입력창에 붙여넣으세요. 마이크를 다시 누르거나 자막을 탭하면 멈춥니다. 언어는 폰 설정을 따르고, 설정 파일의 `"voiceLang": "en-US"`로 바꿀 수 있습니다.
 - 자동 줄바꿈, 미니맵 없음, 1.5초 뒤 자동 저장.
+
+## 확장 목록 순서
+
+AI 화면의 확장 목록에서는 왼쪽 손잡이를 위아래로 드래그해 표시 순서를 바꿀 수 있습니다. 순서는 고유한 뷰 ID를 기준으로 PC의 handide 데이터 폴더 `agent-order.json`과 브라우저에 저장되어, 세션 종료·재접속·서버 재시작 후에도 유지됩니다. 숨긴 확장을 다시 표시해도 저장된 위치를 사용합니다.
 
 ## 알림 이력 내보내기와 메일 전송
 

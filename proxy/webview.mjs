@@ -7,8 +7,28 @@
 // from the editor server instead of vscode-cdn.net (`webviewEndpoint`, as code-server does)
 // and adds polyfills to that script, before the extension's own CSP and code.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { parseFileLink, fileLinkFromEvent } from '../layer/file-links.js';
 
 const PRE_PATH = '/out/vs/workbench/contrib/webview/browser/pre/';
+
+// Capture local file anchors before extension handlers that only open text documents.
+// The workbench validates the sender and opens them through vscode.open (images too).
+const FILE_LINKS = `const hdParseFileLink = ${parseFileLink.toString()};
+const hdFileLinkFromEvent = ${fileLinkFromEvent.toString()};
+const hdFileLinkHooks = ${JSON.stringify(JSON.parse(readFileSync(new URL('../layer/selectors.json', import.meta.url), 'utf8')).fileLinks)};
+const hdHandleFileLink = (event) => {
+	if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+	let mobile = false;
+	try { mobile = parent.document.documentElement.classList.contains('hd-mobile'); } catch {}
+	if (!mobile) return;
+	const href = hdFileLinkFromEvent(event, hdFileLinkHooks);
+	if (!hdParseFileLink(href)) return;
+	event.preventDefault();
+	event.stopImmediatePropagation();
+	parent.postMessage({ handide: 'open-file-link', href }, location.origin);
+};
+`;
 
 /** Missing in Safari: explicit resource management (DisposableStack, Symbol.dispose…). */
 const POLYFILL = `(() => {
@@ -79,14 +99,34 @@ const POLYFILL = `(() => {
 // worker: every webview stayed blank below its header (marks: content/started, never
 // content/workerReady). So the wait also ends once the page is controlled by that worker.
 // Not at once: elsewhere the promise settles within a moment, after its update check.
-const WORKER_READY = `const hdWorkerReady = (ready) => new Promise((resolve, reject) => {
-	let timer;
-	const done = (fn) => (v) => { clearInterval(timer); fn(v); };
+const WORKER_READY = `const hdWorkerReady = (ready, expectedVersion) => new Promise((resolve, reject) => {
+	let timer, delay, deadline, settled = false;
+	const done = (fn) => (v) => {
+		if (settled) return;
+		settled = true;
+		clearInterval(timer); clearTimeout(delay); clearTimeout(deadline);
+		fn(v);
+	};
 	ready.then(done(resolve), done(reject));
-	const controlled = () => /\\/service-worker\\.js(\\?|$)/.test(navigator.serviceWorker?.controller?.scriptURL || '');
-	setTimeout(() => {
+	const controlled = () => {
+		try {
+			const actual = new URL(navigator.serviceWorker?.controller?.scriptURL || '');
+			const wanted = new URL('./service-worker.js', location.href);
+			return actual.origin === wanted.origin && actual.pathname === wanted.pathname
+				&& (!Number.isFinite(expectedVersion) || actual.searchParams.get('v') === String(expectedVersion));
+		} catch { return false; }
+	};
+	delay = setTimeout(() => {
 		timer = setInterval(() => controlled() && done(resolve)(), 250);
 	}, 2000);
+	deadline = setTimeout(() => {
+		const messages = {
+			ko: 'AI 웹뷰 준비 시간이 초과되었습니다. 확장 목록의 새로고침 버튼으로 다시 시도하세요.',
+			ja: 'AI ビューの準備がタイムアウトしました。拡張機能一覧の再読み込みボタンで再試行してください。',
+			zh: 'AI 视图准备超时，请通过扩展列表的刷新按钮重试。',
+		};
+		done(reject)(new Error(messages[(navigator.language || 'en').slice(0, 2)] || 'AI webview preparation timed out. Retry with the reload button in the extension list.'));
+	}, 30000);
 });
 `;
 
@@ -154,6 +194,9 @@ export function patchWebviewHost(html) {
 	let patched = script
 		.replace(hook, `defaultScript.textContent = ${JSON.stringify(POLYFILL)} + getVsCodeApiScript(`)
 		.replace(originCheck, 'if (location.origin === parentOrigin || hostname === parentOriginHash || hostname.startsWith(parentOriginHash + \'.\')) {');
-	if (patched.includes('await workerReady;')) patched = WORKER_READY + patched.replace('await workerReady;', 'await hdWorkerReady(workerReady);');
+	const clickHook = "contentWindow.addEventListener('click', handleInnerClick);";
+	if (patched.includes(clickHook)) patched = FILE_LINKS + patched.replace(clickHook,
+		"contentWindow.addEventListener('click', hdHandleFileLink, true);\n" + clickHook);
+	if (patched.includes('await workerReady;')) patched = WORKER_READY + patched.replace('await workerReady;', 'await hdWorkerReady(workerReady, expectedWorkerVersion);');
 	return html.replace(m[0], m[1] + patched + m[3]).replace(oldHash, sha256(patched));
 }

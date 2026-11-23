@@ -29,6 +29,7 @@ const readBody = (req, limit = 1 << 20) =>
 	});
 
 const sendJson = (res, status, value) => {
+	if (res.destroyed || res.writableEnded) return;
 	res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
 	res.end(JSON.stringify(value));
 };
@@ -51,26 +52,52 @@ export function createBridge({ token, log }) {
 	// Extension hosts kept running while their page is away (proxy/sessions.mjs): their
 	// companions keep polling, but the phone's calls belong to the page it has open.
 	let awayPids = () => new Set();
+	const finishCall = (id, result) => {
+		const entry = inflight.get(id);
+		if (!entry) return;
+		inflight.delete(id);
+		clearTimeout(entry.timer);
+		entry.cleanup?.();
+		const index = queue.findIndex((command) => command.id === id);
+		if (index >= 0) queue.splice(index, 1);
+		entry.resolve(result);
+	};
+	const timeoutResult = () => ({ ok: false, error: extensionConnected() ? 'timed out' : 'companion extension not connected (is the folder trusted?)' });
+	const removePoll = (poll) => {
+		clearTimeout(poll.timer);
+		const index = polls.indexOf(poll);
+		if (index >= 0) polls.splice(index, 1);
+	};
 
 	const flush = () => {
 		if (!queue.length || !polls.length) return;
 		const away = awayPids();
 		while (queue.length) {
+			// A busy event loop can delay timeout callbacks. Check the deadline again
+			// before handing a command to an extension host.
+			for (const command of [...queue]) {
+				const entry = inflight.get(command.id);
+				if (!entry) queue.splice(queue.indexOf(command), 1);
+				else if (entry.deadline <= Date.now()) finishCall(command.id, timeoutResult());
+			}
+			if (!queue.length) return;
+			for (const poll of [...polls]) if (poll.res.destroyed || poll.res.writableEnded) removePoll(poll);
 			const i = polls.findIndex((p) => !away.has(p.pid));
 			if (i < 0) return;
-			const [{ res }] = polls.splice(i, 1);
-			sendJson(res, 200, queue.splice(0, queue.length));
+			const poll = polls[i];
+			removePoll(poll);
+			sendJson(poll.res, 200, queue.splice(0, queue.length));
 		}
 	};
 
-	function call(command, args = [], timeoutMs = 20_000) {
+	function call(command, args = [], timeoutMs = 20_000, { signal } = {}) {
+		if (signal?.aborted) return Promise.resolve({ ok: false, error: 'cancelled' });
 		const id = `${Date.now().toString(36)}-${++seq}`;
 		return new Promise((resolveCall) => {
-			const timer = setTimeout(() => {
-				inflight.delete(id);
-				resolveCall({ ok: false, error: extensionConnected() ? 'timed out' : 'companion extension not connected (is the folder trusted?)' });
-			}, timeoutMs);
-			inflight.set(id, { resolve: resolveCall, timer });
+			const cancel = () => finishCall(id, { ok: false, error: 'cancelled' });
+			const timer = setTimeout(() => finishCall(id, timeoutResult()), timeoutMs);
+			inflight.set(id, { resolve: resolveCall, timer, deadline: Date.now() + timeoutMs, cleanup: () => signal?.removeEventListener('abort', cancel) });
+			signal?.addEventListener('abort', cancel, { once: true });
 			queue.push({ id, command, args });
 			flush();
 		});
@@ -85,12 +112,17 @@ export function createBridge({ token, log }) {
 		if (!allowed(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' });
 		try {
 			if (pathname === '/__handide/bridge/call' && req.method === 'POST') {
-				// Phone screenshots are base64 in this JSON request (15MB file max in the layer).
-				const { command, args, timeoutMs } = JSON.parse(await readBody(req, 24 << 20));
-				if (typeof command !== 'string') return sendJson(res, 400, { ok: false, error: 'command required' });
-				// Longer for slow commands (installing an extension), up to 5 minutes.
-				const wait = Math.min(Math.max(Number(timeoutMs) || 20_000, 1000), 300_000);
-				return sendJson(res, 200, await call(command, Array.isArray(args) ? args : [], wait));
+				const controller = new AbortController();
+				const cancel = () => controller.abort();
+				res.once('close', cancel);
+				try {
+					// Phone screenshots are base64 in this JSON request (15MB file max in the layer).
+					const { command, args, timeoutMs } = JSON.parse(await readBody(req, 24 << 20));
+					if (typeof command !== 'string') return sendJson(res, 400, { ok: false, error: 'command required' });
+					// Longer for slow commands (installing an extension), up to 5 minutes.
+					const wait = Math.min(Math.max(Number(timeoutMs) || 20_000, 1000), 300_000);
+					return sendJson(res, 200, await call(command, Array.isArray(args) ? args : [], wait, { signal: controller.signal }));
+				} finally { res.off('close', cancel); }
 			}
 			const extra = layerRoutes.get(pathname);
 			if (extra) return sendJson(res, 200, await extra(req.method === 'POST' ? JSON.parse((await readBody(req)) || '{}') : null, req));
@@ -120,14 +152,10 @@ export function createBridge({ token, log }) {
 		if (req.url.split('?')[0] === '/next' && req.method === 'GET') {
 			const poll = { res, pid };
 			polls.push(poll);
-			req.on('close', () => {
-				const i = polls.indexOf(poll);
-				if (i >= 0) polls.splice(i, 1);
-			});
-			setTimeout(() => {
-				const i = polls.indexOf(poll);
-				if (i >= 0) {
-					polls.splice(i, 1);
+			res.once('close', () => removePoll(poll));
+			poll.timer = setTimeout(() => {
+				if (polls.includes(poll)) {
+					removePoll(poll);
 					sendJson(res, 200, []);
 				}
 			}, 25_000);
@@ -139,9 +167,7 @@ export function createBridge({ token, log }) {
 				const { id, ok, result, error } = JSON.parse(await readBody(req, 24 << 20)); // a gallery image: up to 15MB, base64
 				const entry = inflight.get(id);
 				if (entry) {
-					clearTimeout(entry.timer);
-					inflight.delete(id);
-					entry.resolve(ok ? { ok: true, result } : { ok: false, error });
+					finishCall(id, entry.deadline <= Date.now() ? timeoutResult() : ok ? { ok: true, result } : { ok: false, error });
 				}
 				return sendJson(res, 200, { ok: true });
 			} catch (err) {
@@ -166,7 +192,12 @@ export function createBridge({ token, log }) {
 	const layerRoutes = new Map();
 	const layerRoute = (path, handler) => layerRoutes.set(path, handler);
 
-	return { call, handleLayer, listen, route, extensionConnected, setAway, layerRoute, close: () => internal.close() };
+	const close = () => {
+		for (const id of [...inflight.keys()]) finishCall(id, { ok: false, error: 'bridge closed' });
+		for (const poll of [...polls]) { removePoll(poll); sendJson(poll.res, 200, []); }
+		if (internal.listening) internal.close();
+	};
+	return { call, handleLayer, listen, route, extensionConnected, setAway, layerRoute, close };
 }
 
 /**

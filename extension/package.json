@@ -3,7 +3,7 @@
   "displayName": "handide Mobile",
   "description": "Companion for the handide mobile layer: one full-screen area per tab, layer keybindings, Agent Hub.",
   "publisher": "handide",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "license": "MIT",
   "engines": {
     "vscode": "^1.100.0"
@@ -67,6 +67,11 @@
           "id": "handide-ext",
           "title": "Extension",
           "icon": "media/extensions.svg"
+        },
+        {
+          "id": "handide-reload",
+          "title": "Reload",
+          "icon": "media/extensions.svg"
         }
       ]
     },
@@ -101,6 +106,13 @@
         {
           "id": "handide.ext.home",
           "name": "Extension",
+          "when": "false"
+        }
+      ],
+      "handide-reload": [
+        {
+          "id": "handide.reload.home",
+          "name": "Reload",
           "when": "false"
         }
       ]

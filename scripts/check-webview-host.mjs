@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
 import { patchWebviewHost } from '../proxy/webview.mjs';
 
 const root = join(process.env.VSCODE_CLI_DATA_DIR || join(homedir(), '.vscode', 'cli'), 'serve-web');
@@ -27,26 +28,56 @@ const out = patchWebviewHost(html);
 assert.notEqual(out, html, `the host page of ${builds[0]} was left unpatched: VS Code changed it, see proxy/webview.mjs`);
 const script = /<script async type="module">([\s\S]*?)<\/script>/.exec(out)[1];
 assert.ok(script.includes('DisposableStack') && script.includes('location.origin === parentOrigin'), 'polyfills and the same-origin parent check');
-assert.ok(script.includes('const hdWorkerReady') && script.includes('await hdWorkerReady(workerReady);'), 'the service worker wait');
+assert.ok(script.includes('const hdWorkerReady') && script.includes('await hdWorkerReady(workerReady, expectedWorkerVersion);'), 'the service worker wait');
 const hash = `sha256-${createHash('sha256').update(script.replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}`;
 assert.ok(out.includes(hash), "the page's CSP allows the patched script");
 console.log(`PASS: host page patched, CSP hash updated (${builds[0].split(/[\\/]/).pop().slice(0, 10)})`);
 
 const helper = /const hdWorkerReady[\s\S]*?\n\}\);\n/.exec(script)[0];
-const withController = (scriptURL) => Object.defineProperty(globalThis, 'navigator', { value: { serviceWorker: { controller: scriptURL && { scriptURL } } }, configurable: true });
-const hdWorkerReady = new Function(`${helper}; return hdWorkerReady;`)();
 const never = () => new Promise(() => {});
-const within = (p, ms) => Promise.race([p.then(() => 'resolved'), new Promise((ok) => setTimeout(() => ok('waiting'), ms))]);
+const path = '/stable-1/static/out/vs/workbench/contrib/webview/browser/pre/';
+function environment(scriptURL) {
+	let now = 0, serial = 0;
+	const timers = new Map();
+	const schedule = (fn, ms, repeat = false) => { const id = ++serial; timers.set(id, { fn, at: now + ms, repeat: repeat ? ms : 0 }); return id; };
+	const context = { URL, navigator: { language: 'en', serviceWorker: { controller: scriptURL ? { scriptURL } : null } }, location: { href: `https://x${path}index.html` },
+		setTimeout: (fn, ms) => schedule(fn, ms), setInterval: (fn, ms) => schedule(fn, ms, true), clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id) };
+	vm.createContext(context);
+	vm.runInContext(`${helper}; globalThis.run = hdWorkerReady;`, context);
+	return { run: (ready) => context.run(ready, 6), timers, advance: (ms) => {
+		const until = now + ms;
+		for (;;) {
+			const next = [...timers].sort((a, b) => a[1].at - b[1].at)[0];
+			if (!next || next[1].at > until) break;
+			const [id, entry] = next;
+			now = entry.at;
+			if (entry.repeat) entry.at += entry.repeat; else timers.delete(id);
+			entry.fn();
+		}
+		now = until;
+	} };
+}
 
-withController('https://x/stable-1/static/out/vs/workbench/contrib/webview/browser/pre/service-worker.js?v=6');
-assert.equal(await within(hdWorkerReady(never()), 4000), 'resolved', 'controlled by the webview worker: no endless wait');
-let t = Date.now();
-await hdWorkerReady(Promise.resolve());
-assert.ok(Date.now() - t < 100, 'a settled promise is not delayed');
-withController('https://x/__handide/sw.js');
-assert.equal(await within(hdWorkerReady(never()), 3500), 'waiting', "another worker (handide's sw.js) does not count");
-withController(null);
-assert.equal(await within(hdWorkerReady(never()), 3500), 'waiting', 'no worker yet: keeps waiting');
-await assert.rejects(hdWorkerReady(Promise.reject(new Error('no sw'))), /no sw/, 'a failure still reaches the page (fatal-error)');
-console.log('PASS: the service worker wait ends when the webview worker controls the page, and only then');
-process.exit(0);
+let env = environment(`https://x${path}service-worker.js?v=6`);
+let settled = false;
+let ready = env.run(never()).then(() => { settled = true; });
+env.advance(1999); await Promise.resolve();
+assert.equal(settled, false, 'fallback does not bypass the initial update grace');
+env.advance(251); await ready;
+assert.equal(env.timers.size, 0, 'fallback completion clears every timer');
+for (const worker of [null, 'https://x/__handide/sw.js', 'https://x/other/service-worker.js?v=6', `https://wrong${path}service-worker.js?v=6`, `https://x${path}service-worker.js?v=5`]) {
+	env = environment(worker);
+	ready = env.run(never());
+	env.advance(30_000);
+	await assert.rejects(ready, /preparation timed out/);
+	assert.equal(env.timers.size, 0, 'timeout clears both delayed and polling timers');
+}
+env = environment(null);
+await env.run(Promise.resolve());
+env.advance(60_000);
+assert.equal(env.timers.size, 0, 'immediate success never creates a delayed polling leak');
+env = environment(null);
+await assert.rejects(env.run(Promise.reject(new Error('no sw'))), /no sw/);
+env.advance(60_000);
+assert.equal(env.timers.size, 0, 'immediate failure never creates a delayed polling leak');
+console.log('PASS: matching worker/version fallback, bounded failure, CSP and timer cleanup');

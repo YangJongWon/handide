@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { CDN_PREFIX, createCdnProxy, useCdnProxy } from '../proxy/cdn.mjs';
+import vm from 'node:vm';
 
 const q = (s) => s.replaceAll('"', '&quot;');
 const config = q(JSON.stringify({ productConfiguration: { webEndpointUrl: 'https://main.vscode-cdn.net', extensionsGallery: { controlUrl: 'https://main.vscode-cdn.net/extensions/marketplace.json', mcpUrl: 'https://main.vscode-cdn.net/mcp/servers.json', serviceUrl: 'https://marketplace.visualstudio.com/_apis/public/gallery' } } }));
@@ -53,6 +54,14 @@ try {
 		assert.equal(await get(p), 404, p);
 	}
 	console.log('PASS: the relay wants the access token and serves the listed files only');
+	const fallback = await fetch(`http://127.0.0.1:${server.address().port}${CDN_PREFIX}nls/0123456789abcdef0123456789abcdef01234567/1.0/ja/nls.messages.js`, { headers: { cookie: `vscode-tkn=${token}` } });
+	assert.equal(fallback.status, 200);
+	assert.match(fallback.headers.get('content-type'), /javascript/);
+	const context = { _VSCODE_NLS_MESSAGES: ['English default'] };
+	vm.createContext(context);
+	vm.runInContext(await fallback.text(), context);
+	assert.deepEqual(context._VSCODE_NLS_MESSAGES, ['English default'], 'missing keyed translations retain English; no remote indexed module is run');
+	console.log('PASS: unavailable keyed translations safely retain the built-in English messages');
 } finally {
 	server.close();
 	server.closeAllConnections();

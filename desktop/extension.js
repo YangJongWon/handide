@@ -604,7 +604,7 @@ function phoneHtml(info, folder, webview) {
 			? 'The phone needs to be on the same Wi-Fi as this PC.'
 			: links[0].public
 				? 'Works at home and away; nothing to install on the phone.'
-				: 'Works anywhere while the Tailscale app is on on the phone (same account as this PC).';
+				: 'handide · Tailscale is your main connection, at home and away. Turn on Tailscale on your phone (same account as this PC).';
 	// Why there is no link from anywhere (proxy/tailscale.mjs: startTailscale); null from an older handide.
 	const status = info.remote ?? { code: 'unknown' };
 	const why = {

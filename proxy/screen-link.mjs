@@ -65,7 +65,9 @@ export function createScreenLink({ token, remoteMode, log }) {
 		if (pathname === SCREEN_STATUS) {
 			if (!authed(req)) return sendJson(res, 403, { ok: false }), true;
 			const ep = endpoint();
-			sendJson(res, 200, { ok: true, available: !!ep, compatible: !!ep && ep.api === API, version: ep?.version ?? null });
+			// url: handremote's own Tailscale address (with its token), when it has one.
+			const url = typeof ep?.url === 'string' && /^https:\/\//.test(ep.url) ? ep.url : null;
+			sendJson(res, 200, { ok: true, available: !!ep, compatible: !!ep && ep.api === API, version: ep?.version ?? null, url });
 			return true;
 		}
 		if (pathname !== SCREEN_PREFIX && !pathname.startsWith(`${SCREEN_PREFIX}/`)) return false;
@@ -145,5 +147,18 @@ export function createScreenLink({ token, remoteMode, log }) {
 		});
 	}
 
-	return { handle, upgrade, state };
+	/**
+	 * handremote's own origin (e.g. https://pc.tailnet.ts.net:9443) when it is on `host`,
+	 * the address the phone opened handide at: the preview may frame it (server.mjs CSP).
+	 */
+	function frameOrigin(host) {
+		try {
+			const url = new URL(endpoint()?.url);
+			return url.protocol === 'https:' && url.hostname === String(host).replace(/:\d+$/, '') ? url.origin : null;
+		} catch {
+			return null;
+		}
+	}
+
+	return { handle, upgrade, state, frameOrigin };
 }

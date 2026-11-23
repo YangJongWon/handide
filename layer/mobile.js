@@ -17,6 +17,7 @@
 //  - the DOM only to read layout state (selectors.json) and to insert text.
 const BASE = '/__handide/';
 import { notificationReport } from './notification-export.js';
+import { parseFileLink, fileLinkFromEvent } from './file-links.js';
 
 // ---------------------------------------------------------------- i18n
 //
@@ -26,6 +27,7 @@ import { notificationReport } from './notification-export.js';
 const LANGS = { en: 'English', ko: '한국어', ja: '日本語', zh: '中文' };
 const STRINGS = {
 	en: {
+		'startup.loading': 'Opening your workspace…',
 		'key.input': 'A',
 		'menu.editor': 'Code',
 		'menu.files': 'Files',
@@ -216,6 +218,9 @@ const STRINGS = {
 		'ext.openManageFailed': 'The extension management page could not be opened.',
 		'ext.manage': 'Manage',
 		'ext.settings': 'Settings',
+		'ext.reorder': 'Drag to reorder {1}',
+		'ext.orderSaved': 'Extension order saved',
+		'ext.orderFailed': 'Could not save the order to this PC. Kept in this browser; it will retry.',
 		'ext.searchPlaceholder': 'Search the marketplace',
 		'ext.searching': 'Searching…',
 		'ext.searchFailed': 'The marketplace could not be reached.',
@@ -229,10 +234,12 @@ const STRINGS = {
 		'ext.reloadAll': '↻ Reload all extensions',
 		'ext.reloadAllHint': 'When extensions failed to load (restarts the extension host)',
 		'ext.reloadingAll': 'Restarting the extension host…',
-		'ext.reloadedAll': 'Extensions reloaded.',
-		'ext.reload': 'Reload',
+		'ext.reloadedAll': 'Extension host reconnected. Panel loading still needs to be checked.',
+		'ext.reloadAllFailed': 'Could not confirm a new extension host. {1}',
+		'ext.serverRestartNeeded': 'Restart the handide server on the PC, then refresh this page to install the updated companion.',
+		'ext.reload': 'Recreate view',
 		'ext.reloading': 'Reloading {1}…',
-		'ext.reloaded': '{1} reloaded.',
+		'ext.reloaded': '{1} view recreation requested. Wait for the panel to load.',
 		'ext.reloadFailed': '{1} could not be reloaded; try reloading all extensions. {2}',
 		'voice.unsupported': 'This browser has no speech recognition. Use the microphone button on the keyboard.',
 		'voice.micDenied': 'The microphone needs permission. Allow the microphone for this site in your browser settings.',
@@ -254,6 +261,7 @@ const STRINGS = {
 		'devices.unreachable': '{1} is offline. Start handide on that PC.',
 	},
 	ko: {
+		'startup.loading': '작업 화면을 여는 중…',
 		'key.input': '가',
 		'menu.editor': '코드',
 		'menu.files': '파일',
@@ -444,6 +452,9 @@ const STRINGS = {
 		'ext.openManageFailed': '확장 관리 화면을 열지 못했습니다.',
 		'ext.manage': '관리',
 		'ext.settings': '설정',
+		'ext.reorder': '{1} 순서 변경: 드래그',
+		'ext.orderSaved': '확장 순서를 저장했습니다',
+		'ext.orderFailed': 'PC에 순서를 저장하지 못했습니다. 이 브라우저에 보관하고 다시 시도합니다.',
 		'ext.searchPlaceholder': '마켓플레이스 검색',
 		'ext.searching': '검색 중…',
 		'ext.searchFailed': '마켓플레이스에 연결하지 못했습니다.',
@@ -457,10 +468,12 @@ const STRINGS = {
 		'ext.reloadAll': '↻ 전체 확장 다시 불러오기',
 		'ext.reloadAllHint': '확장이 로드되지 않을 때 (확장 호스트 재시작)',
 		'ext.reloadingAll': '확장 호스트를 재시작하는 중…',
-		'ext.reloadedAll': '확장을 다시 불러왔습니다.',
-		'ext.reload': '다시 불러오기',
+		'ext.reloadedAll': '새 확장 호스트에 연결됐습니다. 패널 로딩은 별도로 확인해 주세요.',
+		'ext.reloadAllFailed': '새 확장 호스트의 연결을 확인하지 못했습니다. {1}',
+		'ext.serverRestartNeeded': '업데이트된 동반 확장을 설치하려면 PC의 handide 서버를 재시작한 후 이 페이지를 새로고침하세요.',
+		'ext.reload': '화면 다시 불러오기',
 		'ext.reloading': '{1} 다시 불러오는 중…',
-		'ext.reloaded': '{1} 다시 불러옴.',
+		'ext.reloaded': '{1} 화면 재생성을 요청했습니다. 패널이 로드될 때까지 기다려 주세요.',
 		'ext.reloadFailed': '{1}을(를) 다시 불러오지 못했습니다. 전체 다시 불러오기를 해 보세요. {2}',
 		'voice.unsupported': '이 브라우저는 음성 인식을 지원하지 않습니다. 키보드의 마이크 버튼을 쓰세요.',
 		'voice.micDenied': '마이크 권한이 필요합니다. 브라우저 설정에서 이 사이트의 마이크를 허용하세요.',
@@ -482,6 +495,7 @@ const STRINGS = {
 		'devices.unreachable': '{1}이(가) 꺼져 있습니다. 그 PC에서 handide를 실행하세요.',
 	},
 	ja: {
+		'startup.loading': '作業画面を開いています…',
 		'key.input': 'あ',
 		'menu.editor': 'コード',
 		'menu.files': 'ファイル',
@@ -672,6 +686,9 @@ const STRINGS = {
 		'ext.openManageFailed': '拡張機能の管理画面を開けませんでした。',
 		'ext.manage': '管理',
 		'ext.settings': '設定',
+		'ext.reorder': '{1} をドラッグして並べ替え',
+		'ext.orderSaved': '拡張機能の順序を保存しました',
+		'ext.orderFailed': 'PC に保存できませんでした。このブラウザーに保持して再試行します。',
 		'ext.searchPlaceholder': 'マーケットプレイスを検索',
 		'ext.searching': '検索中…',
 		'ext.searchFailed': 'マーケットプレイスに接続できませんでした。',
@@ -685,10 +702,12 @@ const STRINGS = {
 		'ext.reloadAll': '↻ すべての拡張機能を再読み込み',
 		'ext.reloadAllHint': '拡張機能が読み込まれないとき（拡張ホストを再起動）',
 		'ext.reloadingAll': '拡張ホストを再起動しています…',
-		'ext.reloadedAll': '拡張機能を再読み込みしました。',
-		'ext.reload': '再読み込み',
+		'ext.reloadedAll': '新しい拡張機能ホストに接続しました。パネルの読み込みは別途確認してください。',
+		'ext.reloadAllFailed': '新しい拡張機能ホストへの接続を確認できませんでした。{1}',
+		'ext.serverRestartNeeded': '更新された連携拡張機能をインストールするには、PC の handide サーバーを再起動し、このページを更新してください。',
+		'ext.reload': 'ビューを再作成',
 		'ext.reloading': '{1} を再読み込みしています…',
-		'ext.reloaded': '{1} を再読み込みしました。',
+		'ext.reloaded': '{1} のビュー再作成を要求しました。パネルの読み込みをお待ちください。',
 		'ext.reloadFailed': '{1} を再読み込みできませんでした。すべての再読み込みを試してください。{2}',
 		'voice.unsupported': 'このブラウザは音声認識に対応していません。キーボードのマイクボタンを使ってください。',
 		'voice.micDenied': 'マイクの許可が必要です。ブラウザの設定でこのサイトのマイクを許可してください。',
@@ -710,6 +729,7 @@ const STRINGS = {
 		'devices.unreachable': '{1} はオフラインです。その PC で handide を起動してください。',
 	},
 	zh: {
+		'startup.loading': '正在打开工作区…',
 		'key.input': '中',
 		'menu.editor': '代码',
 		'menu.files': '文件',
@@ -900,6 +920,9 @@ const STRINGS = {
 		'ext.openManageFailed': '无法打开扩展管理页面。',
 		'ext.manage': '管理',
 		'ext.settings': '设置',
+		'ext.reorder': '拖动以调整 {1} 的顺序',
+		'ext.orderSaved': '已保存扩展顺序',
+		'ext.orderFailed': '无法保存到电脑，已保留在此浏览器中，稍后重试。',
 		'ext.searchPlaceholder': '搜索应用市场',
 		'ext.searching': '正在搜索…',
 		'ext.searchFailed': '无法连接应用市场。',
@@ -1065,13 +1088,23 @@ const state = {
 
 // ---------------------------------------------------------------- bridge + fs
 
-async function api(path, { method = 'GET', body } = {}) {
-	const res = await fetch(path, {
-		method,
-		headers: { 'x-handide': '1', ...(body ? { 'content-type': 'application/json' } : {}) },
-		body: body ? JSON.stringify(body) : undefined,
-	});
-	return res.json();
+async function api(path, { method = 'GET', body, signal, timeoutMs } = {}) {
+	const controller = timeoutMs > 0 ? new AbortController() : null;
+	const abort = () => controller.abort(signal.reason);
+	let timer;
+	if (controller) {
+		if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, { once: true });
+		timer = setTimeout(() => controller.abort(new DOMException('handide request timed out', 'TimeoutError')), timeoutMs);
+	}
+	try {
+		const res = await fetch(path, {
+			method,
+			headers: { 'x-handide': '1', ...(body ? { 'content-type': 'application/json' } : {}) },
+			body: body ? JSON.stringify(body) : undefined,
+			signal: controller?.signal || signal,
+		});
+		return await res.json();
+	} finally { clearTimeout(timer); if (controller) signal?.removeEventListener('abort', abort); }
 }
 
 function chooseImage() {
@@ -1295,45 +1328,118 @@ async function bridgeCall(command, ...args) {
 }
 
 /** bridgeCall with options: {timeoutMs} for slow commands (the proxy's default is 20s). */
-async function bridgeCallWith({ timeoutMs }, command, ...args) {
+async function bridgeCallWith({ timeoutMs, signal, requestTimeoutMs }, command, ...args) {
 	try {
-		const r = await api(`${BASE}bridge/call`, { method: 'POST', body: { command, args, timeoutMs } });
+		const serverWait = Math.min(Math.max(Number(timeoutMs) || 20_000, 1000), 300_000);
+		const r = await api(`${BASE}bridge/call`, { method: 'POST', body: { command, args, timeoutMs }, signal, timeoutMs: requestTimeoutMs ?? serverWait + 5000 });
 		if (!r.ok) throw new Error(r.error);
 		state.bridge = true;
 		return r.result;
 	} catch (err) {
-		console.warn(`[handide] ${command}: ${err.message}`);
+		if (!signal?.aborted) console.warn(`[handide] ${command}: ${err.message}`);
 		return undefined;
 	}
 }
 
 async function waitForBridge() {
-	for (let i = 0; i < 40; i++) {
-		const s = await api(`${BASE}bridge/status`).catch(() => ({}));
+	const deadline = Date.now() + 60_000;
+	for (let attempt = 0; Date.now() < deadline; attempt++) {
+		const s = await api(`${BASE}bridge/status`, { timeoutMs: 4000 }).catch(() => ({}));
 		if (s.connected) return (state.bridge = true);
-		await new Promise((r) => setTimeout(r, 1500));
+		// Discover a newly activated host promptly, then back off for slow starts.
+		await new Promise((r) => setTimeout(r, Math.min(1500, 250 * 2 ** Math.min(attempt, 3), Math.max(0, deadline - Date.now()))));
 	}
 	return false;
 }
 
-async function refreshState() {
-	const s = await bridgeCall('handide.state');
-	if (!s) return;
-	if (state.editorReveal !== undefined && s.editorReveal !== state.editorReveal) {
-		state.previewOpen = false;
-		showView('editor');
+async function startCompanionUi() {
+	loadAgents();
+	// The page already identifies its workspace. Restore its saved agent/terminal
+	// before a slow filesystem request; polling fills the drawer independently.
+	if (state.folder) restoreView();
+	startStatePolling();
+	installLinkDropPreview();
+	if (!state.viewRestored) {
+		await refreshState();
+		restoreView();
 	}
-	state.editorReveal = s.editorReveal;
-	const folder = s.folders?.[0] ?? null;
-	const changed = folder?.path !== state.folder?.path;
-	state.folder = folder;
-	state.activePath = s.active?.path ?? null;
-	if (changed) {
-		state.tree.clear();
-		if (folder) await loadDir(folder.path, true);
-	}
-	renderDrawer();
-	renderMenuHead();
+}
+
+let stateRefresh = null;
+let stateView = null;
+function cancelStateRefresh() {
+	const pending = stateRefresh;
+	stateRefresh = null;
+	if (pending) { clearTimeout(pending.timer); pending.controller.abort(); }
+}
+function refreshState() {
+	if (document.hidden) return Promise.resolve();
+	if (stateRefresh) return stateRefresh.promise;
+	const pending = { controller: new AbortController(), promise: null, timer: null };
+	stateRefresh = pending;
+	pending.timer = setTimeout(() => pending.controller.abort(new DOMException('State refresh timed out', 'TimeoutError')), 8000);
+	pending.promise = (async () => {
+		const signal = pending.controller.signal;
+		const s = await bridgeCallWith({ timeoutMs: 5000, requestTimeoutMs: 8000, signal }, 'handide.state');
+		if (!s || signal.aborted || document.hidden) return;
+		state.hostId = s.hostId ?? null;
+		finishHostRestart(state.hostId);
+		if (state.editorReveal !== undefined && s.editorReveal !== state.editorReveal) {
+			state.previewOpen = false;
+			showView('editor');
+		}
+		state.editorReveal = s.editorReveal;
+		const folder = s.folders?.[0] ?? null;
+		const changed = folder?.path !== state.folder?.path;
+		state.folder = folder;
+		state.activePath = s.active?.path ?? null;
+		if (changed) state.tree.clear();
+		// A cancelled directory load has no cache entry; retry on the next refresh.
+		const loadRoot = folder && !state.tree.has(folder.path);
+		if (loadRoot) await loadDir(folder.path, true, { signal });
+		if (signal.aborted || document.hidden) return;
+		const view = JSON.stringify([folder?.path, folder?.name, state.activePath, state.bridge]);
+		// State still polls promptly for editor changes; unchanged replies must not
+		// rebuild the entire file tree or trigger downstream DOM observers.
+		if (loadRoot || view !== stateView) {
+			renderDrawer();
+			renderMenuHead();
+			stateView = view;
+		}
+	})().finally(() => {
+		clearTimeout(pending.timer);
+		if (stateRefresh === pending) stateRefresh = null;
+	});
+	return pending.promise;
+}
+
+let stopStatePolling = null;
+function startStatePolling() {
+	stopStatePolling?.();
+	let timer, active = true, generation = 0;
+	const poll = () => {
+		clearTimeout(timer);
+		if (!active || document.hidden) return;
+		const current = ++generation;
+		Promise.resolve(state.drawerOpen ? undefined : refreshState()).catch((err) => console.warn(`[handide] state refresh: ${err.message}`)).finally(() => {
+			if (active && current === generation && !document.hidden) timer = setTimeout(poll, 1000);
+		});
+	};
+	const pause = () => { generation++; clearTimeout(timer); cancelStateRefresh(); };
+	const visibility = () => document.hidden ? pause() : poll();
+	document.addEventListener('visibilitychange', visibility);
+	window.addEventListener('pagehide', pause);
+	window.addEventListener('pageshow', visibility);
+	const stop = () => {
+		active = false; pause();
+		document.removeEventListener('visibilitychange', visibility);
+		window.removeEventListener('pagehide', pause);
+		window.removeEventListener('pageshow', visibility);
+		if (stopStatePolling === stop) stopStatePolling = null;
+	};
+	stopStatePolling = stop;
+	poll();
+	return stop;
 }
 
 /**
@@ -1356,9 +1462,9 @@ function pageFolder() {
 	return { name: p.split(/[\\/]/).filter(Boolean).pop() ?? p, path: p };
 }
 
-async function loadDir(path, open) {
-	const r = await api(`${BASE}fs?path=${encodeURIComponent(path)}`).catch(() => null);
-	if (!r?.ok) return;
+async function loadDir(path, open, { signal } = {}) {
+	const r = await api(`${BASE}fs?path=${encodeURIComponent(path)}`, { signal }).catch(() => null);
+	if (!r?.ok || signal?.aborted) return;
 	state.tree.set(path, { entries: r.entries, open: open ?? state.tree.get(path)?.open ?? false });
 }
 
@@ -1470,10 +1576,46 @@ function rememberView() {
 
 function restoreView() {
 	state.viewRestored = true;
-	showView(savedView());
+	const agent = state.restartedAgent;
+	state.restartedAgent = null;
+	showView(agent ? 'ai' : savedView(), agent);
 }
 
-function showView(view) {
+// VS Code restores desktop-sized parts before the companion can maximize one.
+// Keep that intermediate layout behind a startup screen until geometry is correct.
+let startupTimer = 0;
+function startStartupScreen() {
+	clearTimeout(startupTimer);
+	state.startingLayout = true;
+	if (!document.getElementById('hd-startup')) {
+		document.body.append(el('div', { id: 'hd-startup', role: 'status', 'aria-live': 'polite' },
+			el('span', { class: 'hd-startup-spinner', 'aria-hidden': 'true' }),
+			el('span', {}, t('startup.loading'))));
+	}
+	const check = () => {
+		if (!document.documentElement.classList.contains('hd-mobile')) {
+			state.startingLayout = false;
+			document.getElementById('hd-startup')?.remove();
+			return;
+		}
+		const want = VIEW_PARTS[state.view];
+		if (state.viewRestored && want) {
+			const shown = visibleParts();
+			const width = document.querySelector(state.selectors.workbench)?.getBoundingClientRect().width || innerWidth;
+			const full = want.length === shown.length && want.every((part) =>
+				shown.includes(part) && document.querySelector(state.selectors.parts[part]).getBoundingClientRect().width >= width - 2);
+			if (full) {
+				state.startingLayout = false;
+				document.getElementById('hd-startup')?.remove();
+				return;
+			}
+		}
+		startupTimer = setTimeout(check, 100);
+	};
+	startupTimer = setTimeout(check, 0);
+}
+
+function showView(view, agent) {
 	state.view = view;
 	// While VS Code carries out the switch, the layout is in between: don't let
 	// syncViewFromLayout read that as the user closing something.
@@ -1487,7 +1629,7 @@ function showView(view) {
 		if (BUILTIN_VIEWS[view] && !terminalAlreadyOpen) sendKey(BUILTIN_VIEWS[view]);
 		return;
 	}
-	if (state.bridge) bridgeCall('handide.view', { view });
+	if (state.bridge) bridgeCall('handide.view', { view, ...(agent ? { agent } : {}) });
 	else if (state.commands.tabs[view]) chord(state.commands.tabs[view]);
 	settleView(view);
 	if (view === 'editor') setTimeout(() => focusTarget().focus?.(), 200);
@@ -1551,7 +1693,7 @@ function syncViewFromLayout() {
 	// sidebar. Follow that reveal instead of maximizing the chat over the new page.
 	// This also works with a companion that predates the editorReveal notification.
 	if (view === 'ai' && shown.includes('editor') && shown.includes('auxiliarybar')) {
-		return showView('editor');
+		return showView(state.startingLayout ? 'ai' : 'editor');
 	}
 	if (view === 'terminalDock' && !shown.includes('panel') && shown.includes('editor')) view = 'editor';
 	if (view === 'ai' && !shown.includes('auxiliarybar') && shown.includes('editor')) view = 'editor';
@@ -1943,6 +2085,16 @@ if (new URL(location.href).searchParams.has('hd-download')) {
 	clean.searchParams.delete('hd-download');
 	history.replaceState(history.state, '', clean.pathname + clean.search + clean.hash);
 	setTimeout(() => followNotification(href), 2500); // after the layer is up
+}
+// A web app tapped in handremote's own tab when this handide tab was gone: ?hd-preview=<port>.
+{
+	const u = new URL(location.href);
+	const port = Number(u.searchParams.get('hd-preview'));
+	if (u.searchParams.has('hd-preview')) {
+		u.searchParams.delete('hd-preview');
+		history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+		if (Number.isInteger(port) && port > 0 && port < 65536) setTimeout(() => showPreview(`${location.origin}${PORT_BASE}${port}/`), 2500);
+	}
 }
 
 // Icons the phone can hide (Settings): the PC remote icon (handremote) on the current PC's
@@ -2346,11 +2498,11 @@ function row({ depth, iconName, label, onclick, onlongpress, dim, active }) {
 // finger is still down, and it then swallows every following tap.
 function installGestures() {
 	let start = null;
-	const ours = (e) => !!e.target.closest?.('#hd-drawer, #hd-scrim, #hd-menu, #hd-menu-scrim, #hd-fab, #hd-viewbar, #hd-gallery, #hd-notification-history');
+	const ours = (e) => !!e.target.closest?.('#hd-drawer, #hd-scrim, #hd-menu, #hd-menu-scrim, #hd-fab, #hd-viewbar, #hd-gallery, #hd-notification-history, #hd-agents');
 	const edge = (z) => z === 'leftEdge' || z === 'rightEdge';
 	const zoneOf = (e, t) => {
 		if (e.touches.length !== 1) return null;
-		if (e.target.closest('#hd-notification-history')) return null;
+		if (e.target.closest('#hd-notification-history, #hd-agents')) return null;
 		const free = !state.drawerOpen && !state.menuOpen;
 		if (free && t.clientX < 18) return 'leftEdge';
 		if (free && t.clientX > document.documentElement.clientWidth - 18 && state.view !== 'ai') return 'rightEdge';
@@ -2522,7 +2674,7 @@ function loadAgents() {
 	if (state.agents) return Promise.resolve(state.agents);
 	if (!state.agentsLoading) {
 		state.agentsLoading = bridgeCall('handide.extensionViews')
-			.then((items) => (state.agents = items || []))
+			.then((items) => (state.agents = (items || []).map((item) => ({ ...item, ...(item.extensionId ? { extensionId: item.extensionId.toLowerCase() } : {}) }))))
 			.finally(() => (state.agentsLoading = null));
 	}
 	return state.agentsLoading;
@@ -2548,18 +2700,154 @@ function partLabel(def) {
 
 // ---------------------------------------------------------------- agent picker (AI view)
 
+const AGENT_ORDER_KEY = 'handide.agentOrder';
+const orderIds = (ids) => Array.isArray(ids) ? [...new Set(ids.filter((id) => typeof id === 'string' && id.length > 0 && id.length <= 512))].slice(0, 1000) : [];
+function cachedAgentOrder() {
+	try { const saved = JSON.parse(localStorage.getItem(AGENT_ORDER_KEY) || '{}'); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; } catch { return {}; }
+}
+const cachedOrder = cachedAgentOrder();
+const agentOrder = { ids: orderIds(cachedOrder.ids), dirty: !!cachedOrder.dirty, revision: 0, saving: null };
+let agentPickerGeneration = 0;
+function cacheAgentOrder() {
+	try { localStorage.setItem(AGENT_ORDER_KEY, JSON.stringify({ ids: agentOrder.ids, dirty: agentOrder.dirty })); } catch {}
+}
+async function agentOrderRequest(method = 'GET', body) {
+	const json = body ? JSON.stringify(body) : undefined;
+	const response = await fetch(`${BASE}agent-order`, { method, headers: { 'x-handide': '1', ...(body ? { 'content-type': 'application/json' } : {}) }, body: json, keepalive: !!json && new TextEncoder().encode(json).length < 60_000, signal: AbortSignal.timeout(8000) });
+	if (!response.ok) throw new Error('order unavailable');
+	const result = await response.json();
+	if (!result?.ok) throw new Error('order unavailable');
+	return result;
+}
+function syncAgentOrder() {
+	if (agentOrder.saving) return agentOrder.saving;
+	agentOrder.saving = (async () => {
+		while (agentOrder.dirty) {
+			const revision = agentOrder.revision;
+			await agentOrderRequest('POST', { ids: agentOrder.ids });
+			if (revision === agentOrder.revision) { agentOrder.dirty = false; cacheAgentOrder(); }
+		}
+	})().finally(() => { agentOrder.saving = null; });
+	return agentOrder.saving;
+}
+async function loadAgentOrder() {
+	try {
+		if (agentOrder.dirty) return await syncAgentOrder();
+		const revision = agentOrder.revision;
+		const saved = await agentOrderRequest();
+		if (revision !== agentOrder.revision) return;
+		if (saved.saved) { agentOrder.ids = orderIds(saved.ids); cacheAgentOrder(); }
+		else if (agentOrder.ids.length) { agentOrder.dirty = true; cacheAgentOrder(); await syncAgentOrder(); }
+	} catch {} // a pending local save wins over an old server value on the next open
+}
+function orderedAgents(items) {
+	const rank = new Map(agentOrder.ids.map((id, index) => [id, index]));
+	return [...items].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+}
+function saveVisibleAgentOrder(list) {
+	const visible = [...list.querySelectorAll(':scope > [data-order-id]')].map((row) => row.dataset.orderId);
+	const shown = new Set(visible);
+	const known = orderIds([...agentOrder.ids, ...(state.agents || []).map((a) => a.id)]);
+	let next = 0;
+	// Keep hidden and temporarily uninstalled views in their saved slots.
+	agentOrder.ids = known.map((id) => shown.has(id) ? visible[next++] : id);
+	agentOrder.revision++;
+	agentOrder.dirty = true;
+	cacheAgentOrder();
+	void syncAgentOrder().then(() => toast(t('ext.orderSaved')), () => toast(t('ext.orderFailed')));
+}
+
+let agentDrag = null;
+function cancelAgentDrag() {
+	if (!agentDrag) return;
+	const drag = agentDrag;
+	agentDrag = null;
+	cancelAnimationFrame(drag.frame);
+	for (const row of drag.original) drag.list.insertBefore(row, drag.footer);
+	drag.row.classList.remove('hd-agent-dragging');
+	drag.list.classList.remove('hd-agent-reordering');
+	if (drag.list.hasPointerCapture?.(drag.id)) drag.list.releasePointerCapture(drag.id);
+}
+function installAgentReorder(list) {
+	if (list.dataset.reorderInstalled) return;
+	list.dataset.reorderInstalled = 'true';
+	const place = (y) => {
+		const drag = agentDrag;
+		if (!drag) return;
+		const next = [...list.querySelectorAll(':scope > [data-order-id]')].find((row) => row !== drag.row && y < row.getBoundingClientRect().top + row.offsetHeight / 2);
+		const before = next || drag.footer;
+		if (drag.row.nextElementSibling !== before) list.insertBefore(drag.row, before);
+	};
+	const scroll = () => {
+		const drag = agentDrag;
+		if (!drag?.moved) return;
+		const box = list.getBoundingClientRect();
+		const amount = drag.y < box.top + 30 ? -8 : drag.y > box.bottom - 30 ? 8 : 0;
+		if (amount) { list.scrollTop += amount; place(drag.y); }
+		drag.frame = requestAnimationFrame(scroll);
+	};
+	list.addEventListener('pointerdown', (event) => {
+		const handle = event.target.closest('[data-agent-drag]');
+		if (!handle || event.button !== 0 || agentDrag) return;
+		event.preventDefault();
+		event.stopPropagation();
+		agentDrag = { list, row: handle.closest('[data-order-id]'), id: event.pointerId, x: event.clientX, y: event.clientY, startY: event.clientY, moved: false, original: [...list.querySelectorAll(':scope > [data-order-id]')], footer: list.querySelector(':scope > [data-agent="manage"]'), frame: 0 };
+		list.setPointerCapture(event.pointerId);
+	}, true);
+	list.addEventListener('pointermove', (event) => {
+		const drag = agentDrag;
+		if (!drag || drag.id !== event.pointerId) return;
+		event.preventDefault();
+		drag.y = event.clientY;
+		if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.startY) < 6) return;
+		if (!drag.moved) {
+			drag.moved = true;
+			drag.row.classList.add('hd-agent-dragging');
+			list.classList.add('hd-agent-reordering');
+			drag.frame = requestAnimationFrame(scroll);
+		}
+		place(event.clientY);
+	});
+	list.addEventListener('pointerup', (event) => {
+		const drag = agentDrag;
+		if (!drag || drag.id !== event.pointerId) return;
+		event.preventDefault();
+		agentDrag = null;
+		cancelAnimationFrame(drag.frame);
+		drag.row.classList.remove('hd-agent-dragging');
+		list.classList.remove('hd-agent-reordering');
+		if (list.hasPointerCapture(event.pointerId)) list.releasePointerCapture(event.pointerId);
+		if (drag.moved && drag.original.some((row, i) => row !== list.querySelectorAll(':scope > [data-order-id]')[i])) saveVisibleAgentOrder(list);
+	});
+	list.addEventListener('pointercancel', cancelAgentDrag);
+	list.addEventListener('lostpointercapture', () => agentDrag && cancelAgentDrag());
+	list.addEventListener('click', (event) => { if (event.target.closest('[data-agent-drag]')) { event.preventDefault(); event.stopPropagation(); } }, true);
+	list.addEventListener('keydown', (event) => {
+		if (!event.target.closest('[data-agent-drag]') || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+		event.preventDefault(); event.stopPropagation();
+		const row = event.target.closest('[data-order-id]');
+		const neighbor = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+		if (!neighbor?.dataset.orderId) return;
+		list.insertBefore(row, event.key === 'ArrowUp' ? neighbor : neighbor.nextElementSibling);
+		event.target.focus(); row.scrollIntoView({ block: 'nearest' });
+		saveVisibleAgentOrder(list);
+	});
+}
+
 // Extensions whose views this phone leaves out of the agent list (Go's outline, C#'s project
 // details…): picked with the eye in "Manage extensions". VS Code's own views have no
 // extension id and always stay.
 const HIDDEN_AGENTS_KEY = 'handide.hiddenAgents';
 function hiddenAgents() {
 	try {
-		return new Set(JSON.parse(localStorage.getItem(HIDDEN_AGENTS_KEY) || '[]'));
+		const ids = JSON.parse(localStorage.getItem(HIDDEN_AGENTS_KEY) || '[]');
+		return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string').map((id) => id.toLowerCase()) : []);
 	} catch {
 		return new Set();
 	}
 }
 function setAgentHidden(id, hide) {
+	id = id.toLowerCase();
 	const set = hiddenAgents();
 	if (hide) set.add(id);
 	else set.delete(id);
@@ -2573,11 +2861,27 @@ function setAgentHidden(id, hide) {
 async function toggleAgents() {
 	const list = document.getElementById('hd-agents');
 	if (!list.hidden) return closeAgents();
+	const generation = ++agentPickerGeneration;
 	state.managerStandalone = false;
 	const all = await loadAgents();
+	if (generation !== agentPickerGeneration) return;
 	if (!all.length) return toast(t('ext.listFailed'));
+	// Open from the local cache immediately; a slow PC must not block the picker.
+	agentOrder.loading = loadAgentOrder().then(() => {
+		if (generation !== agentPickerGeneration || list.hidden || agentDrag) return;
+		const rows = new Map([...list.querySelectorAll(':scope > [data-order-id]')].map((row) => [row.dataset.orderId, row]));
+		const footer = list.querySelector(':scope > [data-agent="manage"]');
+		let before = footer;
+		for (const item of orderedAgents(all).reverse()) {
+			const row = rows.get(item.id);
+			if (!row) continue;
+			if (row.nextElementSibling !== before) list.insertBefore(row, before);
+			before = row;
+		}
+		fitAgentsList(list);
+	}).finally(() => { if (generation === agentPickerGeneration) agentOrder.loading = null; });
 	const hidden = hiddenAgents();
-	const items = all.filter((a) => !a.extensionId || !hidden.has(a.extensionId));
+	const items = orderedAgents(all).filter((a) => !a.extensionId || !hidden.has(a.extensionId));
 	const current = partLabel(VIEW_BARS.ai).toLowerCase();
 	list.replaceChildren(
 		...items.map((a) => {
@@ -2612,16 +2916,18 @@ async function toggleAgents() {
 			row.addEventListener('pointerdown', (e) => e.preventDefault()); // as button(): keep the editor's focus
 			return el(
 				'div',
-				{ class: 'hd-extension' },
+				{ class: 'hd-extension hd-agent-order-row', 'data-order-id': a.id },
+				el('button', { type: 'button', class: 'hd-agent-drag', 'data-agent-drag': a.id, 'aria-label': t('ext.reorder', a.title), title: t('ext.reorder', a.title) }, icon('gripper')),
 				row,
 				// Reloads the extension this view belongs to.
 				a.extensionId
-					? button({ class: 'hd-extension-action', 'data-reload': a.extensionId, 'aria-label': t('ext.reload') }, icon('refresh'), () => reloadExtension({ id: a.extensionId, title: a.extension }))
+					? button({ class: 'hd-extension-action', 'data-reload': a.extensionId, 'aria-label': t('ext.reload') }, icon('refresh'), () => reloadExtension({ id: a.extensionId, title: a.extension, agent: a.id }))
 					: null,
 			);
 		}),
 		button({ class: 'hd-agent hd-agent-manage', 'data-agent': 'manage' }, [el('span', {}, t('ext.manageList')), el('small', {}, t('ext.manageHint'))], showInstalled),
 	);
+	installAgentReorder(list);
 	const bar = document.getElementById('hd-viewbar').getBoundingClientRect();
 	list.style.top = `${bar.bottom}px`;
 	list.style.left = `${bar.left}px`;
@@ -2635,6 +2941,8 @@ async function toggleAgents() {
 // VS Code's Extensions view cannot leave the primary side bar, so the installed extensions
 // are listed here; each opens its details page (enable/disable, uninstall, settings) as an editor.
 async function showInstalled() {
+	agentPickerGeneration++;
+	cancelAgentDrag();
 	const list = document.getElementById('hd-agents');
 	const items = (await bridgeCall('handide.installedExtensions')) || [];
 	const hidden = hiddenAgents();
@@ -2717,29 +3025,82 @@ function fitAgentsList(list) {
 
 // Extensions that failed to load. All of them: VS Code's "Restart Extension Host" (the
 // companion restarts too and its bridge reconnects); with no bridge, the extension host
-// itself is likely down, and reloading the page starts a new one. One of them: activated
-// again and its webviews reloaded (VS Code cannot restart a single extension).
-async function reloadAllExtensions() {
+// itself is likely down, and reloading the page starts a new one. Individual recovery
+// recreates the selected view through its provider; it does not restart extension code.
+let pendingAllReload = null;
+const HOST_RESTART_KEY = 'handide.pendingHostRestart';
+function finishHostRestart(hostId) {
+	try {
+		const pending = JSON.parse(sessionStorage.getItem(HOST_RESTART_KEY) || 'null');
+		if (!pending) return;
+		if (Date.now() - pending.started >= 60_000) {
+			sessionStorage.removeItem(HOST_RESTART_KEY);
+			toast(t('ext.reloadAllFailed', ''));
+		} else if (hostId && hostId !== pending.hostId) {
+			sessionStorage.removeItem(HOST_RESTART_KEY);
+			if (pending.agent) {
+				if (state.viewRestored) showView('ai', pending.agent);
+				else state.restartedAgent = pending.agent;
+			}
+			toast(t('ext.reloadedAll'));
+		}
+	} catch {} // storage may be unavailable in a restricted browser context
+}
+function reloadAllExtensions() {
+	if (pendingAllReload || pendingExtensionReload) return pendingAllReload || pendingExtensionReload;
 	closeAgents();
 	toast(t('ext.reloadingAll'));
-	const s = await api(`${BASE}bridge/status`).catch(() => ({}));
-	if (!s.connected) return location.reload();
-	// The companion goes down with the host before it can answer, so this is not awaited;
-	// the next call is answered by the companion of the new host.
-	bridgeCallWith({ timeoutMs: 5000 }, 'workbench.action.restartExtensionHost');
-	await new Promise((r) => setTimeout(r, 2500));
-	state.agents = null;
-	if (!(await bridgeCallWith({ timeoutMs: 60_000 }, 'handide.state'))) return location.reload();
-	toast(t('ext.reloadedAll'));
+	const agent = state.agents?.find((item) => item.title === partLabel(VIEW_BARS.ai))?.id;
+	const resumePolling = !!stopStatePolling;
+	stopStatePolling?.();
+	pendingAllReload = (async () => {
+		try {
+			const before = await bridgeCallWith({ timeoutMs: 4000, requestTimeoutMs: 6000 }, 'handide.state');
+			if (!before) return location.reload(); // a dead host cannot execute its restart command
+			if (!before.hostId) return toast(t('ext.serverRestartNeeded'));
+			const restartAgent = before.agent || agent;
+			const method = await bridgeCallWith({ timeoutMs: 5000 }, 'handide.restartExtensionHost');
+			if (!method?.ok) throw new Error(method?.error ?? 'restart request failed');
+			if (method.action === 'reload-window') {
+				sessionStorage.setItem(HOST_RESTART_KEY, JSON.stringify({ hostId: before.hostId, started: Date.now(), agent: restartAgent }));
+				return location.reload();
+			}
+			if (method.action !== 'restart-host') throw new Error('unsupported restart method');
+			const deadline = Date.now() + 60_000;
+			while (Date.now() < deadline) {
+				await new Promise((resolve) => setTimeout(resolve, 1000));
+				const remaining = deadline - Date.now();
+				if (remaining <= 0) break;
+				const after = await bridgeCallWith({ timeoutMs: Math.min(2000, remaining), requestTimeoutMs: Math.min(3500, remaining) }, 'handide.state');
+				if (after?.hostId && after.hostId !== before.hostId) {
+					state.agents = null;
+					if (restartAgent) showView('ai', restartAgent);
+					return toast(t('ext.reloadedAll'));
+				}
+			}
+			toast(t('ext.reloadAllFailed', ''));
+		} catch (err) { toast(t('ext.reloadAllFailed', err?.message ?? '')); }
+	})().finally(() => {
+		pendingAllReload = null;
+		if (resumePolling) startStatePolling();
+	});
+	return pendingAllReload;
 }
 
-async function reloadExtension(x) {
+let pendingExtensionReload = null;
+function reloadExtension(x) {
+	if (pendingAllReload) return pendingAllReload;
+	if (pendingExtensionReload) return pendingExtensionReload;
+	closeAgents();
 	toast(t('ext.reloading', x.title));
-	const r = await bridgeCallWith({ timeoutMs: 60_000 }, 'handide.reloadExtension', { id: x.id });
-	if (r?.ok) {
-		state.agents = null;
-		toast(t('ext.reloaded', x.title));
-	} else toast(t('ext.reloadFailed', x.title, r?.error ?? ''));
+	pendingExtensionReload = (async () => {
+		const r = await bridgeCallWith({ timeoutMs: 60_000 }, 'handide.reloadExtension', { id: x.id, agent: x.agent });
+		if (r?.ok && r.status === 'requested') {
+			state.agents = null;
+			toast(t('ext.reloaded', x.title));
+		} else toast(t('ext.reloadFailed', x.title, r?.error ?? ''));
+	})().finally(() => { pendingExtensionReload = null; });
+	return pendingExtensionReload;
 }
 
 // VS Code's marketplace search shows in the Extensions view (primary side bar, hidden on
@@ -2835,6 +3196,8 @@ function closeAgentsOutside(e) {
 }
 
 function closeAgents() {
+	agentPickerGeneration++;
+	cancelAgentDrag();
 	document.getElementById('hd-agents').hidden = true;
 	document.removeEventListener('pointerdown', closeAgentsOutside, true);
 }
@@ -3668,7 +4031,15 @@ function render() {
 		const hidden = !state.previewOpen || state.view !== 'editor';
 		// A hidden preview keeps its page loaded: it is told, so handremote can let go of a
 		// PC window it laid out for the phone (and take it again when shown).
-		if (preview.hidden !== hidden) preview.querySelector('iframe')?.contentWindow?.postMessage({ handide: 'preview', visible: !hidden }, location.origin);
+		if (preview.hidden !== hidden) {
+			// The page's own origin: handremote at its own address is on another port.
+			const frame = preview.querySelector('iframe');
+			let origin = location.origin;
+			try {
+				origin = new URL(frame.src).origin;
+			} catch {}
+			frame?.contentWindow?.postMessage({ handide: 'preview', visible: !hidden }, origin);
+		}
 		preview.hidden = hidden;
 	}
 	renderViewbar();
@@ -3878,7 +4249,8 @@ function previewHref() {
 
 function setPreviewBar(href) {
 	const box = document.getElementById('hd-preview');
-	box.querySelector('.hd-preview-url').textContent = href.startsWith(`${location.origin}${SCREEN_BASE}`) ? t('pc.preview') : shownUrl(href);
+	const screen = href.startsWith(`${location.origin}${SCREEN_BASE}`) || (!!screenOrigin() && href.startsWith(`${screenOrigin()}/`));
+	box.querySelector('.hd-preview-url').textContent = screen ? t('pc.preview') : shownUrl(href); // not its token
 	box.querySelector('.hd-preview-open').href = href;
 }
 
@@ -3936,8 +4308,33 @@ function openScreen() {
 		ask = localStorage.getItem('handide.screenNotice') !== '0';
 	} catch {}
 	if (ask) return showScreenNotice();
-	showPreview(`${location.origin}${SCREEN_BASE}`);
+	showScreen();
 }
+
+// handremote is its own app, opened in the preview at its own address (and token) when that
+// is on this same host (another port: the same site, so Safari keeps its sign-in there).
+// Otherwise (handide opened by a LAN address, or no Tailscale on handremote's side) it
+// opens through handide's relay, also in the preview.
+function screenUrl() {
+	try {
+		const url = new URL(screenState.url);
+		if (url.hostname !== location.hostname) return null;
+		url.searchParams.set('handide', location.origin); // where its web apps go (below)
+		return url.href;
+	} catch {
+		return null;
+	}
+}
+function showScreen() {
+	showPreview(screenUrl() || `${location.origin}${SCREEN_BASE}`);
+}
+// This page may frame handremote's own address only if handremote ran when the page loaded
+// (server.mjs adds it to the page's frame-src). Started later: it opens through the relay.
+document.addEventListener('securitypolicyviolation', (e) => {
+	const origin = screenOrigin();
+	if (!origin || !String(e.blockedURI).startsWith(origin) || !/frame-src|child-src/.test(e.effectiveDirective)) return;
+	showPreview(`${location.origin}${SCREEN_BASE}`);
+});
 
 /** A small card over the page; a tap outside it closes it. */
 function showNotice(...children) {
@@ -3959,7 +4356,7 @@ function showScreenNotice() {
 			localStorage.setItem('handide.screenNotice', again.checked ? '1' : '0');
 		} catch {}
 		close();
-		showPreview(`${location.origin}${SCREEN_BASE}`);
+		showScreen();
 	};
 	const close = showNotice(
 		el('strong', {}, icon('remote'), ' ', t('pc.noticeTitle')),
@@ -4004,9 +4401,17 @@ function showRemoteGuide() {
 	);
 }
 
-// handremote's "web apps" open in this same preview, through handide's own forwarder.
+// handremote's "web apps" open in this same preview, through handide's own forwarder: from
+// its page in the preview (same origin) or from its own tab at its own address.
+const screenOrigin = () => {
+	try {
+		return new URL(screenState.url).origin;
+	} catch {
+		return null;
+	}
+};
 window.addEventListener('message', (e) => {
-	if (e.origin !== location.origin || e.data?.handremote !== 'openPort') return;
+	if ((e.origin !== location.origin && e.origin !== screenOrigin()) || e.data?.handremote !== 'openPort') return;
 	const port = Number(e.data.port);
 	if (Number.isInteger(port) && port > 0 && port < 65536) showPreview(`${location.origin}${PORT_BASE}${port}/`);
 });
@@ -4062,6 +4467,16 @@ function installLinkDropPreview() {
 	const watchFrames = (doc, frame) => {
 		if (watched.has(doc)) return;
 		watched.add(doc);
+		if (frame) doc.addEventListener('click', (event) => {
+			if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+			const href = fileLinkFromEvent(event, state.selectors.fileLinks);
+			if (!parseFileLink(href)) return;
+			let host = frame;
+			while (host.ownerDocument.defaultView.frameElement) host = host.ownerDocument.defaultView.frameElement;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			openWebviewFileLink({ origin: location.origin, source: host.contentWindow, data: { handide: 'open-file-link', href } });
+		}, true);
 		if (frame) for (const type of ['dragstart', 'dragover', 'drop', 'dragend', 'dragleave']) {
 			doc.addEventListener(type, (e) => {
 				let x = e.clientX, y = e.clientY, current = frame;
@@ -4078,14 +4493,21 @@ function installLinkDropPreview() {
 				}
 			}, true);
 		}
-		const scan = () => {
-			for (const child of doc.querySelectorAll('iframe')) {
-				try { if (child.contentDocument) watchFrames(child.contentDocument, child); } catch {}
-			}
+		const watchFrame = (child) => {
+			try { if (child.contentDocument) watchFrames(child.contentDocument, child); } catch {}
 		};
-		doc.addEventListener('load', scan, true);
-		new MutationObserver(scan).observe(doc, { childList: true, subtree: true });
-		scan();
+		const scan = (node) => {
+			if (node.nodeType !== 1 && node.nodeType !== 9) return;
+			if (node.localName === 'iframe') watchFrame(node);
+			for (const child of node.querySelectorAll('iframe')) watchFrame(child);
+		};
+		// Navigations replace the document of an existing iframe; only that frame
+		// needs reattaching. Text/chat updates inspect their added subtrees only.
+		doc.addEventListener('load', (event) => { if (event.target.localName === 'iframe') watchFrame(event.target); }, true);
+		new MutationObserver((records) => {
+			for (const record of records) for (const node of record.addedNodes) scan(node);
+		}).observe(doc, { childList: true, subtree: true });
+		scan(doc);
 	};
 	watchFrames(document);
 }
@@ -4124,7 +4546,28 @@ function deferredTab(openTab) {
 	return tab;
 }
 
+async function openWebviewFileLink(event) {
+	if (!mobileUi() || event.origin !== location.origin || event.data?.handide !== 'open-file-link') return;
+	// Only a webview host embedded by this workbench may ask it to open a file.
+	if (![...document.querySelectorAll('iframe')].some((frame) => frame.contentWindow === event.source)) return;
+	const target = parseFileLink(event.data.href);
+	if (!target || (!target.absolute && !state.folder?.path)) return;
+	const path = target.absolute ? target.path : `${state.folder.path.replace(/[\\/]$/, '')}/${target.path}`;
+	const options = { preview: false, viewColumn: 1 };
+	if (target.line) {
+		const at = { line: Math.max(0, target.line - 1), character: Math.max(0, target.column - 1) };
+		options.selection = { start: at, end: at };
+	}
+	try {
+		const response = await api(`${BASE}bridge/call`, { method: 'POST', body: { command: 'vscode.open', args: [{ $file: path }, options] } });
+		if (!response.ok) throw new Error(response.error || 'Could not open file');
+		state.previewOpen = false;
+		showView('editor');
+	} catch (error) { toast(error.message); }
+}
+
 function installLocalLinks() {
+	window.addEventListener('message', openWebviewFileLink);
 	const open = window.open;
 	window.open = function (url, ...rest) {
 		const openTab = (u) => open.call(window, u, ...rest);
@@ -4191,8 +4634,11 @@ async function main() {
 
 	document.documentElement.classList.add('hd-mobile');
 	document.documentElement.lang = lang;
+	state.folder = pageFolder();
+	state.view = savedView();
 	installViewportShim();
 	build();
+	startStartupScreen();
 	loadPushHistory();
 	render();
 	installGestures();
@@ -4225,6 +4671,7 @@ async function main() {
 
 	// waitFor never settles when the workbench selector itself changed.
 	setTimeout(() => document.querySelector(selectors.workbench) || standDown(`missing ${selectors.workbench}`), 60_000);
+	const bridgeReady = builtin() ? Promise.resolve(false) : waitForBridge();
 	syncTheme(await waitFor(selectors.workbench));
 	checkHooks(selectors);
 	watchTrust();
@@ -4233,13 +4680,8 @@ async function main() {
 	renderMenuHead();
 	loadDevices();
 	if (state.folder) loadDir(state.folder.path, true).then(renderDrawer);
-	if (!builtin() && (await waitForBridge())) {
-		loadAgents(); // make the extension picker instant when it is opened later
-		await refreshState();
-		restoreView();
-		// Keep the drawer's active file and folder current.
-		setInterval(() => state.drawerOpen || refreshState(), 1000);
-		installLinkDropPreview();
+	if (await bridgeReady) {
+		await startCompanionUi();
 	} else {
 		setTimeout(restoreView, 2500);
 	}

@@ -8,6 +8,7 @@ import { chromium, devices } from 'playwright';
 const source = readFileSync(new URL('../layer/mobile.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../layer/mobile.css', import.meta.url), 'utf8');
 const exportSource = readFileSync(new URL('../layer/notification-export.js', import.meta.url), 'utf8');
+const fileLinksSource = readFileSync(new URL('../layer/file-links.js', import.meta.url), 'utf8');
 // A push received with no page open is still recorded, even across overlapping events.
 const handlers = new Map();
 let savedPushes = [];
@@ -46,7 +47,7 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('http://handide.test/**', (route) => route.fulfill(route.request().url().endsWith('/notification-export.js')
+  await page.route('http://handide.test/**', (route) => route.fulfill(route.request().url().endsWith('/file-links.js') ? { contentType:'application/javascript', body:fileLinksSource } : route.request().url().endsWith('/notification-export.js')
    ? { contentType:'application/javascript', body:exportSource }
    : { contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body></body>' }));
   const load = async () => {

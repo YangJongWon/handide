@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeIcon } from './icon.mjs';
 import { handideVersion } from '../scripts/version.mjs';
+import { pruneRuntime } from '../scripts/prune-runtime.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -91,6 +92,8 @@ log('installing runtime dependencies...');
 // Under "npm run installer" the outer npm's settings arrive as npm_config_* and confuse this one.
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^npm_/i.test(k)));
 run('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: app, env });
+const pruned = pruneRuntime(app);
+log(`removed ${pruned.files} metadata files (${pruned.bytes} bytes)`);
 
 const node = await fetchNode();
 mkdirSync(join(STAGE, 'node'), { recursive: true });

@@ -17,19 +17,24 @@ import { existsSync, realpathSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createSessionKeeper, phoneCookie, phoneOf } from './sessions.mjs';
-import { detectEditorCli, editorVersion, servedBuild, serverBuild, startReaper, startServeWeb, stopOrphanedServers, watchServeWeb } from './editor.mjs';
+import { detectEditorCli, editorVersion, servedBuild, serverBuild, serveWebCacheDir, startReaper, startServeWeb, stopOrphanedServers, watchServeWeb } from './editor.mjs';
 import { ensureCert, lanAddresses } from './tls.mjs';
 import { accessInfo, connectJson, isConnectAllowed, renderConnectPage } from './connect.mjs';
 import { PHONE_APP_URL, openBrowser, setupRemote, startTailscale } from './tailscale.mjs';
+import { readRemoteSettings, runRemoteSetup } from './remote-setup.mjs';
 import { startCloudflare } from './cloudflare.mjs';
 import { canServeWebviews, isWebviewAsset, isWebviewHost, patchWebviewHost, useLocalWebviews, withToken } from './webview.mjs';
 import { createBridge } from './bridge.mjs';
 import { serviceCommand } from './service.mjs';
 import { createPortForwarder } from './ports.mjs';
 import { createScreenLink } from './screen-link.mjs';
+import { startHeartbeat } from './heartbeat.mjs';
 import { CDN_PREFIX, createCdnProxy, useCdnProxy } from './cdn.mjs';
+import { createNlsProvider } from './nls.mjs';
 import { createPush } from './push.mjs';
 import { createNotificationMail } from './notification-mail.mjs';
+import { createAgentOrder } from './agent-order.mjs';
+import { createAssetServer } from './assets.mjs';
 import { importDesktopExtensions, removeImportedExtensions } from './extensions.mjs';
 import { createDeviceRouter, devicesCommand } from './devices.mjs';
 import { createPeerRelay, createProjectShare, rememberFolder, writeWorkspace } from './projects.mjs';
@@ -183,6 +188,8 @@ Usage:  handide [folder] [options]      (folder defaults to the current director
         handide remote [--public]       one-time setup to use it away from home (Tailscale):
                                         own devices only, or --public for a link that
                                         works from the whole internet
+        handide remote setup           set up the normal Tailscale connection (no API key)
+        handide remote status [--json]  inspect this app's connection
         handide devices add <name> <link>
                                         add another PC running handide (its printed link);
                                         the phone then switches PCs in the menu
@@ -199,9 +206,10 @@ Usage:  handide [folder] [options]      (folder defaults to the current director
                                         once on every PC, so one PC down never stops the rest
         handide service [status|uninstall]
 
-  (default)           open on the LAN with HTTPS and print a QR code + link for the phone
+  (default)           print the Tailscale QR/link; use LAN as a fallback when not set up
   --local             this PC only (http://localhost), no LAN, no certificate
   --port <n>          port (default 9000)
+  --service-name <name> use an already configured Tailscale Service (optional)
   --host <addr>       listen address (default 0.0.0.0, or 127.0.0.1 with --local)
   --new-token         issue a new access token (old phone links stop working)
   --token <secret>    use this access token (default: kept in the handide home, or $HANDIDE_TOKEN)
@@ -235,7 +243,7 @@ over plain http://<LAN-IP>. The default LAN mode takes care of that. Other ways:
 
 function parseArgs(argv) {
 	const opts = {
-		port: 9000,
+		port: undefined, // saved by remote setup, otherwise 9000
 		host: undefined, // default: LAN with automatic HTTPS; --local: this PC only
 		local: false,
 		folder: process.cwd(),
@@ -256,6 +264,10 @@ function parseArgs(argv) {
 		const next = () => argv[++i];
 		if (a === '--port') opts.port = Number(next());
 		else if (a === '--host') opts.host = next();
+		else if (a === '--service-name') {
+			opts.tailscaleService = next();
+			if (!opts.tailscaleService || opts.tailscaleService.startsWith('-')) throw Error('Missing --service-name value.');
+		}
 		else if (a === '--local') opts.local = true;
 		else if (a === '--folder') opts.folder = resolve(next());
 		else if (a === '--data-dir') opts.dataDir = resolve(next());
@@ -287,7 +299,7 @@ ${USAGE}`);
 	return opts;
 }
 
-const VALUE_OPTIONS = new Set(['--port', '--host', '--folder', '--data-dir', '--token', '--editor', '--upstream', '--server-commit', '--config', '--cert', '--key']);
+const VALUE_OPTIONS = new Set(['--port', '--host', '--service-name', '--folder', '--data-dir', '--token', '--editor', '--upstream', '--server-commit', '--config', '--cert', '--key']);
 const PATH_OPTIONS = new Set(['--folder', '--data-dir', '--config', '--cert', '--key']);
 
 /**
@@ -332,6 +344,9 @@ async function saveRemoteChoice(dataDir, choice) {
 export async function resolveHome(opts, log = () => {}) {
 	if (!opts.dataDir) opts.dataDir = defaultDataDir();
 	await mkdir(opts.dataDir, { recursive: true });
+	const remoteSettings = await readRemoteSettings(opts.dataDir, 'handide');
+	opts.port ??= remoteSettings?.port ?? 9000;
+	opts.tailscaleService ||= process.env.HANDIDE_TAILSCALE_SERVICE || remoteSettings?.name || 'handide';
 
 	// The token is kept so links saved on the phone keep working across restarts.
 	const tokenFile = join(opts.dataDir, 'token');
@@ -526,13 +541,14 @@ function freePort() {
 
 async function layerVersion() {
 	const hash = createHash('sha1');
-	for (const f of ['mobile.css', 'mobile.js', 'notification-export.js', 'selectors.json', 'commands.json']) {
+	for (const f of ['mobile.css', 'mobile.js', 'file-links.js', 'notification-export.js', 'selectors.json', 'commands.json']) {
 		const s = await stat(join(LAYER_DIR, f)).catch(() => null);
 		hash.update(`${f}:${s?.mtimeMs ?? 0}`);
 	}
 	return hash.digest('hex').slice(0, 10);
 }
 
+const serveAsset = createAssetServer();
 async function serveLayer(req, res) {
 	const url = new URL(req.url, 'http://x');
 	const rel = decodeURIComponent(url.pathname.slice(LAYER_PREFIX.length));
@@ -542,18 +558,12 @@ async function serveLayer(req, res) {
 		res.writeHead(403).end();
 		return;
 	}
-	try {
-		const body = await readFile(file);
-		res.writeHead(200, {
-			'content-type': MIME[extname(file)] || 'application/octet-stream',
-			'cache-control': 'no-cache',
-			// The fallback worker covers the editor page at "/" (layer/sw.js).
-			...(rel === 'sw.js' ? { 'service-worker-allowed': '/' } : {}),
-		});
-		res.end(body);
-	} catch {
-		res.writeHead(404).end();
-	}
+	return serveAsset(req, res, file, {
+		type: MIME[extname(file)] || 'application/octet-stream',
+		privateConfig: rel === 'config.json',
+		// The fallback worker covers the editor page at "/" (layer/sw.js).
+		headers: rel === 'sw.js' ? { 'service-worker-allowed': '/' } : {},
+	});
 }
 
 // Restricted Mode turns every extension off, the companion included, which leaves the
@@ -601,6 +611,38 @@ function serveManifest(req, res, token) {
 			],
 		}),
 	);
+}
+
+/**
+ * Bare "/" without ?tkn= / cookie used to hit serve-web's 403. The phone service worker
+ * treated that as "This PC is not answering", then never loaded the workbench — so it also
+ * never updated itself. A 200 gate clears the worker and points at the QR / token link.
+ */
+function serveAuthGate(res) {
+	res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+	res.end(`<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>handide</title>
+<style>
+body{font:16px/1.55 system-ui,-apple-system,sans-serif;max-width:28em;margin:40px auto;padding:0 16px;color-scheme:light dark}
+h1{font-size:1.25rem;margin:0 0 8px}p{margin:0 0 12px;opacity:.9}code{font-size:.9em}
+</style>
+<h1>링크에 접속 토큰이 필요합니다</h1>
+<p>주소만 열면 (<code>…ts.net/</code>) 편집기가 열리지 않습니다. PC의 QR 페이지에서 <b>?tkn=…</b> 가 붙은 전체 링크를 열거나 QR을 찍으세요.</p>
+<p>PC: <code>http://localhost:9000/__handide/connect</code></p>
+<p id="s">이전 접속 기록 지우는 중…</p>
+<script>
+(async () => {
+	try {
+		const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+		await Promise.all(regs.map((r) => r.unregister()));
+		if (window.caches?.keys) for (const k of await caches.keys()) await caches.delete(k);
+		document.getElementById('s').textContent = '지웠습니다. 이제 PC QR의 전체 링크를 여세요.';
+	} catch {
+		document.getElementById('s').textContent = '이제 PC QR의 전체 링크를 여세요.';
+	}
+})();
+</script></html>`);
 }
 
 async function serveIcon(res) {
@@ -661,8 +703,9 @@ function injectLayer(html, version) {
 	return withCss.includes('</html>') ? withCss.replace('</html>', `${js}\n</html>`) : withCss + js;
 }
 
-function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports, devices, share, sessions, screen, camera, push }) {
-	const cdn = createCdnProxy({ token, log });
+function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports, devices, share, sessions, screen, camera, push, nls }) {
+	const appInstance = randomBytes(18).toString('base64url');
+	const cdn = createCdnProxy({ token, log, nls });
 	const upHost = `localhost:${upstreamPort}`;
 
 	const clientBase = (req) => {
@@ -688,7 +731,7 @@ function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports,
 		// A tiny, disk-free reachability probe for mobile network transitions.
 		if (pathname === `${LAYER_PREFIX}health`) {
 			// The fallback page probes other PCs from this origin and must be able to read the status.
-			res.writeHead(204, { 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+			res.writeHead(204, { 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'x-hand-app': 'handide', 'x-hand-instance': appInstance });
 			return res.end();
 		}
 		// The PC's windows and widgets, from handremote when it runs here (proxy/screen-link.mjs).
@@ -701,10 +744,16 @@ function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports,
 		if (ports?.handle(req, res)) return;
 		// VS Code's marketplace control list and the like, which the CDN serves to localhost pages only.
 		if (req.url.startsWith(CDN_PREFIX)) return void cdn.handle(req, res);
-		if (bridge && (pathname.startsWith('/__handide/bridge/') || pathname.startsWith('/__handide/notifications/') || ['/__handide/fs', '/__handide/git', '/__handide/sessions', '/__handide/sessions/release', '/__handide/editor', '/__handide/editor/report'].includes(pathname))) return bridge.handleLayer(req, res, pathname);
+		if (bridge && (pathname.startsWith('/__handide/bridge/') || pathname.startsWith('/__handide/notifications/') || ['/__handide/agent-order', '/__handide/fs', '/__handide/git', '/__handide/sessions', '/__handide/sessions/release', '/__handide/editor', '/__handide/editor/report'].includes(pathname))) return bridge.handleLayer(req, res, pathname);
 		if (req.url.startsWith(LAYER_PREFIX)) return serveLayer(req, res);
 
 		const { host, proto } = clientBase(req);
+		const pageUrl = new URL(req.url, `${proto}://${host}`);
+		const wantsHome = req.method === 'GET' && pathname === '/' && (req.headers.accept || '').includes('text/html');
+		const hasToken = tokenCookie(req) === token || pageUrl.searchParams.get('tkn') === token;
+		// No access token: do not forward to serve-web (403 → phone SW "PC not answering").
+		if (wantsHome && !hasToken) return serveAuthGate(res);
+
 		let headers = toUpstreamHeaders(req);
 		if (isWebviewAsset(pathname)) headers = withToken(headers, token);
 		const localWebviews = canServeWebviews(req, selfSigned);
@@ -718,6 +767,9 @@ function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports,
 			if (out.location) out.location = fixHost(out.location);
 			if (out['content-security-policy']) {
 				out['content-security-policy'] = [].concat(out['content-security-policy']).map(fixHost);
+				// handremote at its own address (same host, its own port) opens in the preview.
+				const screenOrigin = screen?.frameOrigin(host);
+				if (screenOrigin) out['content-security-policy'] = out['content-security-policy'].map((v) => v.replace(/frame-src /, `frame-src ${screenOrigin} `));
 			}
 			const isHtml = /text\/html/.test(out['content-type'] || '') && !out['content-encoding'];
 			if (!isHtml) {
@@ -836,10 +888,11 @@ async function printAccess(info, { selfSigned, log }) {
 	process.stdout.write(`
 ${qr}
 `);
-	log(`  Scan the QR code, or open: ${primary.url}`);
+	log(`  handide${primary.remote ? primary.public ? ' · public link' : ' · Tailscale' : ''}: ${primary.url}`);
+	log('  Scan the QR code to open handide on your phone.');
 	if (primary.remote && !primary.public) log('  Works from anywhere while the Tailscale app is on (same account as this PC).');
-	log(`  Large QR code in the PC browser: ${page}`);
-	for (const o of others) log(`  also: ${o.url}   (${o.label}${primary.remote ? ', same Wi-Fi only' : ''})`);
+	for (const o of others) log(`  also: ${o.url}   (${o.label}${primary.remote && !o.remote ? ', same Wi-Fi only' : ''})`);
+	log(`  PC setup only (large QR code, not the phone address): ${page}`);
 	if (selfSigned && info.links.some((l) => !l.remote)) {
 		log('  First visit shows a certificate warning (self-signed, made for this PC):');
 		log('    Android Chrome: Advanced → Proceed.  iPhone Safari: Show Details → visit this website.');
@@ -851,8 +904,19 @@ ${qr}
 }
 
 async function remoteCommand(log, args) {
+	const legacy = args.every((arg, i) => ['--public', '--data-dir'].includes(arg) || args[i - 1] === '--data-dir');
+	if (!legacy) {
+		return runRemoteSetup({ app: 'handide', defaultPort: 9000, dataDir: defaultDataDir(), args, log: args.includes('--json') ? console.log : log,
+			prepare: async (opts) => {
+				if (!(await setupRemote({ log, private: !opts.public }))) throw Error('Tailscale sign-in did not finish.');
+				await saveRemoteChoice(opts.dataDir, opts.public ? 'public' : 'private');
+			},
+			publish: (opts) => startTailscale({ port: opts.port, tls: true, log, private: !opts.public, service: opts.service }),
+		});
+	}
 	const pub = args.includes('--public');
 	const at = args.indexOf('--data-dir');
+	if (at >= 0 && (!args[at + 1] || args[at + 1].startsWith('--'))) throw Error('Missing --data-dir value.');
 	const dataDir = at >= 0 ? resolve(args[at + 1]) : defaultDataDir();
 	log(`Setting up access from anywhere (Tailscale${pub ? ', public link' : ', own devices only'}). Safe to rerun; finished steps are skipped.`);
 	if (!(await setupRemote({ log, private: !pub }))) process.exit(1);
@@ -989,6 +1053,7 @@ async function main() {
 	const sessions = createSessionKeeper({ upstreamPort, dataDir: opts.dataDir, log });
 	const camera = createCamera({ token: opts.token, log });
 	bridge.setAway(sessions.awayPids);
+	bridge.layerRoute('/__handide/agent-order', createAgentOrder({ dataDir: opts.dataDir }));
 	// Agents still working in a preserved extension host (proxy/sessions.mjs).
 	// mine: in an extension host this phone replaced, so this page takes it over at once.
 	bridge.layerRoute('/__handide/sessions', async (_, req) => ({ ok: true, agents: await sessions.awayAgents(phoneOf(req)) }));
@@ -1003,7 +1068,8 @@ async function main() {
 	bridge.layerRoute('/__handide/notifications/mail', (body, req) => req.method === 'GET' ? notificationMail.status() : req.method === 'POST' ? notificationMail.send(body) : { ok: false, error: 'method-not-allowed' });
 	bridge.layerRoute('/__handide/notifications/mail/settings', (body, req) => req.method === 'GET' ? notificationMail.status() : req.method === 'POST' ? notificationMail.save(body) : { ok: false, error: 'method-not-allowed' });
 	watchDownloadsForPush({ screen, push, log });
-	const server = createProxy({ upstreamPort, log, tls, selfSigned, token: opts.token, bridge, ports, devices, share, sessions, screen, camera, push });
+	const nls = createNlsProvider({ dataDir: opts.dataDir, cacheDir: EDITOR.cli ? serveWebCacheDir(EDITOR.cli) : null });
+	const server = createProxy({ upstreamPort, log, tls, selfSigned, token: opts.token, bridge, ports, devices, share, sessions, screen, camera, push, nls });
 	server.on('error', (err) => {
 		if (err.code === 'EADDRINUSE') log(`port ${opts.port} is already in use (another handide?). Stop it or pass --port <n>.`);
 		else log(`server error: ${err.message}`);
@@ -1018,30 +1084,47 @@ async function main() {
 	// The connect page has no live updates, so it opens once the away-from-home link is settled.
 	const openConnect = () => opts.open && openBrowser(`http://localhost:${opts.port}${CONNECT_PATH}`);
 	server.listen(opts.port, host, async () => {
+		// Proof of life for the service's watchdog: a stuck handide is restarted (service.mjs).
+		startHeartbeat({ dataDir: opts.dataDir, url: `${tls ? 'https' : 'http'}://${/^(0\.0\.0\.0|::)$/.test(host) ? '127.0.0.1' : host}:${opts.port}${LAYER_PREFIX}health` });
 		log(`mobile VS Code ready. Open on your phone:`);
 		announce();
 		if (opts.remote === 'off') return openConnect();
 		// Tunnels can wait for a one-time approval in the browser, so the LAN QR code comes first.
+		await connectRemote(0);
+		openConnect();
+	});
+
+	// Tailscale may still be connecting when handide starts at logon (or be signed in, or
+	// installed, only later): a missing away-from-home address is tried again every 30
+	// seconds for 10 minutes, then every 5 minutes, and announced once it works.
+	let lastRemoteReason = null;
+	async function connectRemote(attempt) {
 		const r = opts.remote === 'cloudflare'
 			? { ...(await startCloudflare({ port: opts.port, tls, dataDir: opts.dataDir, log })), public: true, changes: true }
-			: await startTailscale({ port: opts.port, tls, log, private: opts.remote !== 'public' });
+			: await startTailscale({ port: opts.port, tls, log, private: opts.remote !== 'public', service: opts.tailscaleService });
 		remoteStatus = r.url ? { code: 'ok' } : { code: r.code ?? 'failed', reason: r.reason, hint: r.hint };
-		remoteMode = !r.url ? 'off' : opts.remote === 'cloudflare' ? 'cloudflare' : r.public ? 'public' : 'private';
+		remoteMode = !r.url ? 'off' : opts.remote === 'cloudflare' ? 'cloudflare' : r.public || r.alternates?.some((link) => link.public) ? 'public' : 'private';
 		CONNECT.remote = remoteStatus;
 		if (r.url) {
 			stopRemote = r.stop;
 			remoteUrl = r.url;
+			if (attempt) log(`Away-from-home link ready (try ${attempt + 1}).`);
 			log(r.public
 				? `Reachable from anywhere, no app needed on the phone${r.changes ? ' (this address changes on every run)' : ''}. Open on your phone:`
 				: 'Reachable from anywhere by devices on your tailnet (Tailscale app on). Open on your phone:');
-			announce({ url: r.url, public: r.public });
-		} else if (r.reason === 'not installed') {
-			log('To use it away from home too: run "handide remote" once, or start with --cloudflare (no account).');
-		} else {
-			log(`Away-from-home link not available (${r.reason})${r.hint ? `: ${r.hint.trim()}` : ''}`);
+			announce({ url: r.url, public: r.public, named: r.named, alternates: r.alternates });
+			return;
 		}
-		openConnect();
-	});
+		if (r.reason !== lastRemoteReason) {
+			// Said once per reason, not on every try.
+			lastRemoteReason = r.reason;
+			if (r.reason === 'not installed') log('To use it away from home too: run "handide remote" once, or start with --cloudflare (no account).');
+			else log(`Away-from-home link not available (${r.reason})${r.hint ? `: ${r.hint.trim()}` : ''}`);
+			if (opts.remote !== 'cloudflare') log('Trying again by itself: every 30 seconds for 10 minutes, then every 5 minutes.');
+		}
+		if (opts.remote === 'cloudflare') return; // its own tunnel; not retried here
+		setTimeout(() => connectRemote(attempt + 1).catch((err) => log(`away-from-home link: ${err.message}`)), attempt < 20 ? 30_000 : 300_000).unref();
+	}
 
 	// serve-web spawns its own server process; kill the whole tree so nothing is orphaned.
 	const killEditor = () => {

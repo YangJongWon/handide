@@ -3,8 +3,9 @@
 // headers for http(s)://localhost pages only; the UI's translation (ko-kr, ...) comes from
 // www.vscode-unpkg.net, which sends none. Opened through the ts.net link or the LAN
 // address, the browser blocked them ("No 'Access-Control-Allow-Origin' header"), and a
-// Korean phone got the English UI. So the workbench is pointed at handide for them, and
-// handide fetches them.
+// Korean phone got the English UI. The workbench uses handide for these resources.
+// Registry files are relayed; UI translations are built from keyed local language
+// packs (nls.mjs), because the CDN's indexed module can target a different build.
 //
 //   phone ── /__handide/cdn/extensions/marketplace.json ──> handide ──> main.vscode-cdn.net
 import https from 'node:https';
@@ -13,9 +14,8 @@ export const CDN_PREFIX = '/__handide/cdn/';
 // What may be fetched, and from where: these files only, nothing else of these hosts.
 const SOURCES = [
 	{ path: /^(extensions|mcp|core)\/[\w.-]+\.json$/, base: 'https://main.vscode-cdn.net/' },
-	// The UI's translation (a module script the server picks by the browser's language).
-	{ path: /^nls\/[0-9a-f]{40}\/[\w.-]+\/[\w-]+\/nls\.messages\.js$/, base: 'https://www.vscode-unpkg.net/' },
 ];
+const NLS_PATH = /^nls\/([0-9a-f]{40})\/([\w.-]+)\/([\w-]+)\/nls\.messages\.js$/;
 const CACHE_MS = 10 * 60_000;
 const TOKEN_COOKIE = /(?:^|;\s*)vscode-tkn=([^;]*)/;
 
@@ -35,7 +35,7 @@ export function useCdnProxy(html, origin) {
 		.replace(/(<script type="module" src=")https:\/\/www\.vscode-unpkg\.net\/nls\//, `$1${CDN_PREFIX}nls/`);
 }
 
-export function createCdnProxy({ token, log }) {
+export function createCdnProxy({ token, log = () => {}, nls }) {
 	const cache = new Map(); // path -> { at, status, type, body }
 
 	const get = (url) =>
@@ -61,16 +61,25 @@ export function createCdnProxy({ token, log }) {
 		if (TOKEN_COOKIE.exec(req.headers.cookie || '')?.[1] !== token) return send(403, 'text/plain', 'forbidden'), true;
 		const path = pathname.slice(CDN_PREFIX.length);
 		const source = SOURCES.find((s) => s.path.test(path));
-		if (req.method !== 'GET' || !source) return send(404, 'text/plain', 'not found'), true;
+		const translation = NLS_PATH.exec(path);
+		if (req.method !== 'GET' || (!source && !translation)) return send(404, 'text/plain', 'not found'), true;
 		let hit = cache.get(path);
 		if (!hit || Date.now() - hit.at > CACHE_MS) {
-			try {
-				const r = await get(`${source.base}${path}`);
-				if (r.status === 200) cache.set(path, (hit = { at: Date.now(), ...r }));
-				else if (!hit) return send(r.status, 'text/plain', `vscode-cdn answered ${r.status}`), true;
-			} catch (err) {
-				log(`vscode-cdn ${path}: ${err.message}`);
-				if (!hit) return send(502, 'text/plain', 'vscode-cdn not reachable'), true;
+			if (translation) {
+				let body;
+				try { body = await nls?.({ commit: translation[1], version: translation[2], locale: translation[3] }); }
+				catch (err) { log(`NLS ${path}: ${err.message}`); }
+				if (!body) log(`NLS ${path}: no compatible keyed translation; keeping built-in English`);
+				cache.set(path, (hit = { at: Date.now(), status: 200, type: 'text/javascript; charset=utf-8', body: body || '// Retain the build\'s default NLS messages.\n' }));
+			} else {
+				try {
+					const r = await get(`${source.base}${path}`);
+					if (r.status === 200) cache.set(path, (hit = { at: Date.now(), ...r }));
+					else if (!hit) return send(r.status, 'text/plain', `vscode-cdn answered ${r.status}`), true;
+				} catch (err) {
+					log(`vscode-cdn ${path}: ${err.message}`);
+					if (!hit) return send(502, 'text/plain', 'vscode-cdn not reachable'), true;
+				}
 			}
 		}
 		send(200, hit.type, hit.body);

@@ -23,6 +23,7 @@ const path = require('path');
 const vscode = require('vscode');
 
 const run = (id, ...args) => vscode.commands.executeCommand(id, ...args);
+const HOST_INSTANCE = `${process.pid}:${Date.now().toString(36)}`;
 
 /** view id → panel container (contributed in package.json) that makes it maximizable. */
 const PANEL_HOMES = {
@@ -63,7 +64,9 @@ async function showView(args) {
 	if (view === 'ai') {
 		// The secondary side bar, on the extension asked for or else the one shown last.
 		await run('workbench.action.closePanel');
-		const pick = args?.agent && extensionViews().find((a) => a.id === args.agent);
+		const agent = args?.agent || memento?.get(LAST_VIEW_KEY);
+		const pick = agent && extensionViews().find((a) => a.id === agent);
+		if (pick) await memento?.update(LAST_VIEW_KEY, pick.id);
 		if (pick?.extensionId) await memento?.update(LAST_AGENT_KEY, pick.extensionId);
 		if (pick?.views) await borrowViews(pick);
 		else await run(pick ? pick.id : 'workbench.action.focusAuxiliaryBar');
@@ -94,17 +97,24 @@ const BUILTIN_HOMES = {
 };
 const BORROWED_KEY = 'handide.borrowed';
 const LAST_AGENT_KEY = 'handide.lastAgent';
+const LAST_VIEW_KEY = 'handide.lastAgentView';
 // Global: VS Code keeps view locations per profile, not per workspace.
 let memento;
 let selfId;
 let selfPath;
 
 /** "%key%" titles are looked up in the extension's package.nls.json. */
+const localizedPackages = new Map();
 function localize(ext, text) {
 	const key = /^%(.+)%$/.exec(text ?? '')?.[1];
 	if (!key) return text;
 	try {
-		const nls = JSON.parse(fs.readFileSync(path.join(ext.extensionPath, 'package.nls.json'), 'utf8'));
+		let nls = localizedPackages.get(ext.extensionPath);
+		if (!nls) {
+			try { nls = JSON.parse(fs.readFileSync(path.join(ext.extensionPath, 'package.nls.json'), 'utf8')); }
+			catch { nls = {}; }
+			localizedPackages.set(ext.extensionPath, nls);
+		}
 		const v = nls[key];
 		return (typeof v === 'string' ? v : v?.message) || ext.packageJSON.displayName;
 	} catch {
@@ -116,7 +126,9 @@ function localize(ext, text) {
  * Every extension's views, as {id, title, extension} plus, for views that have to be
  * borrowed, {views: view ids, home: container to return them to}. VS Code's own chat last.
  */
+let extensionViewCache;
 function extensionViews() {
+	if (extensionViewCache) return extensionViewCache;
 	const list = [];
 	for (const ext of vscode.extensions.all) {
 		const pj = ext.packageJSON ?? {};
@@ -128,6 +140,8 @@ function extensionViews() {
 		// Containers an extension offers in both places (secondary when supported) appear once.
 		const inSecondary = new Set();
 		for (const c of containers.secondarySidebar ?? []) {
+			const ids = (views[c.id] ?? []).map((v) => v.id);
+			if (!ids.length) continue;
 			const title = localize(ext, c.title) || c.id;
 			inSecondary.add(title);
 			list.push({ id: `workbench.view.extension.${c.id}`, title, extension, extensionId: ext.id });
@@ -151,7 +165,7 @@ function extensionViews() {
 		}
 	}
 	list.push({ id: 'workbench.action.chat.open', title: 'Chat', extension: 'VS Code' });
-	return list;
+	return (extensionViewCache = list);
 }
 
 /**
@@ -245,24 +259,72 @@ async function installExtension({ id }) {
 	}
 }
 
-/**
- * Reloads one extension as far as VS Code allows: there is no API to restart a single
- * extension, so a failed or never-started one is activated again and every webview (the
- * agents' chats) starts over. When activation keeps failing, only restarting the whole
- * extension host helps; the layer offers that next to it.
- */
-async function reloadExtension({ id }) {
-	const ext = typeof id === 'string' && vscode.extensions.getExtension(id);
-	if (!ext) return { ok: false, error: 'not loaded (disabled, or the extension host has not picked it up)' };
-	if (!ext.isActive) {
-		try {
-			await ext.activate();
-		} catch (err) {
-			return { ok: false, error: String(err?.message ?? err) };
-		}
+// Moving a webview out of its container disposes its view; moving it back invokes
+// the provider again. Reload Webviews only replays the current HTML, which Codex
+// replaces with an error page after a renderer timeout. Never use that global action
+// as an individual extension recovery operation.
+const RELOAD_HOME = 'workbench.view.extension.handide-reload';
+const RELOAD_KEY = 'handide.reloadingViews';
+let extensionReload = null; // serialize location changes, including different agents
+let recoveryLog;
+function recordRecovery(level, message) {
+	recoveryLog?.[level](message);
+	console[level](`[handide] ${message}`);
+}
+async function restartExtensionHost() {
+	const command = 'workbench.action.restartExtensionHost';
+	if (!(await vscode.commands.getCommands(true)).includes(command)) {
+		recordRecovery('info', 'host restart requires window reload: command unavailable in this web build');
+		return { ok: true, action: 'reload-window' };
 	}
-	await run('workbench.action.webview.reloadWebviewAction').catch(() => {});
-	return { ok: true };
+	// Let the bridge deliver the chosen recovery method before destroying its host.
+	setTimeout(() => run(command).catch((err) => recordRecovery('warn', `host restart failed: ${err.message}`)), 100);
+	return { ok: true, action: 'restart-host' };
+}
+async function restoreReloadViews() {
+	const pending = memento?.get(RELOAD_KEY);
+	if (!pending) return;
+	for (const { id, home } of pending.views) await run('vscode.moveViews', { viewIds: [id], destinationId: home });
+	await memento.update(RELOAD_KEY, undefined);
+}
+function reloadExtension({ id, agent } = {}) {
+	if (extensionReload) return extensionReload.id === id ? extensionReload.promise : Promise.resolve({ ok: false, error: 'another view is being recreated; try again shortly' });
+	const pending = { id, promise: null };
+	extensionReload = pending;
+	pending.promise = (async () => {
+		try {
+			const ext = typeof id === 'string' && vscode.extensions.getExtension(id);
+			if (!ext) throw new Error('not loaded (disabled, or the extension host has not picked it up)');
+			if (!ext.isActive) await ext.activate();
+			const candidates = extensionViews().filter((item) => item.extensionId?.toLowerCase() === id.toLowerCase());
+			const pick = agent ? candidates.find((item) => item.id === agent) : candidates[0];
+			if (!pick) throw new Error('the selected extension view is no longer available');
+			const borrowed = memento?.get(BORROWED_KEY);
+			const views = [];
+			for (const [container, items] of Object.entries(ext.packageJSON.contributes?.views ?? {})) {
+				const home = BUILTIN_HOMES[container] ?? `workbench.view.extension.${container}`;
+				for (const view of items) {
+					if (view.type !== 'webview' || (pick.views ? !pick.views.includes(view.id) : pick.id !== home)) continue;
+					views.push({ id: view.id, home: borrowed?.views.includes(view.id) ? BORROW_HOME : home });
+				}
+			}
+			if (!views.length) throw new Error('this view does not provide a recreatable webview; use Restart Extension Host');
+			await restoreReloadViews();
+			await memento.update(RELOAD_KEY, { views });
+			recordRecovery('info', `recreate webview requested: ${id}, ${views.map((view) => view.id).join(', ')}`);
+			try {
+				await run('vscode.moveViews', { viewIds: views.map((view) => view.id), destinationId: RELOAD_HOME });
+			} finally { await restoreReloadViews(); }
+			await showView({ view: 'ai', agent: pick.id });
+			recordRecovery('info', `recreate webview dispatched: ${id}`);
+			return { ok: true, status: 'requested', agent: pick.id, views: views.map((view) => view.id) };
+		} catch (err) {
+			const error = String(err?.message ?? err);
+			recordRecovery('warn', `recreate webview failed: ${id}: ${error}`);
+			return { ok: false, error };
+		}
+	})().finally(() => { if (extensionReload === pending) extensionReload = null; });
+	return pending.promise;
 }
 
 /** Opens extension management in a deterministic mobile-friendly editor layout. */
@@ -753,6 +815,8 @@ async function dropLink({ href, portrait, side } = {}) {
 function state() {
 	const editor = vscode.window.activeTextEditor;
 	return {
+		hostId: HOST_INSTANCE,
+		agent: memento?.get(LAST_VIEW_KEY) ?? null,
 		editorReveal,
 		folders: (vscode.workspace.workspaceFolders ?? []).map((f) => ({ name: f.name, path: f.uri.fsPath, uri: f.uri.toString() })),
 		active: editor ? { path: editor.document.uri.fsPath, uri: editor.document.uri.toString(), dirty: editor.document.isDirty, cursor: { line: editor.selection.active.line, character: editor.selection.active.character } } : null,
@@ -858,6 +922,15 @@ function startBridge(context) {
 }
 
 async function activate(context) {
+	memento = context.globalState;
+	selfId = context.extension.id;
+	selfPath = context.extensionPath;
+	recoveryLog = vscode.window.createOutputChannel('handide Recovery', { log: true });
+	context.subscriptions.push(recoveryLog);
+	context.subscriptions.push(vscode.extensions.onDidChange(() => {
+		localizedPackages.clear();
+		extensionViewCache = undefined;
+	}));
 	const peerFiles = new PeerFileSystem();
 	peersTree = new PeersTree(peerFiles);
 	context.subscriptions.push(
@@ -884,24 +957,25 @@ async function activate(context) {
 		vscode.commands.registerCommand('handide.searchExtensions', searchExtensions),
 		vscode.commands.registerCommand('handide.installExtension', installExtension),
 		vscode.commands.registerCommand('handide.reloadExtension', reloadExtension),
+		vscode.commands.registerCommand('handide.restartExtensionHost', restartExtensionHost),
 		vscode.commands.registerCommand('handide.searchPeers', searchPeers),
 		vscode.workspace.registerFileSystemProvider(PEER_SCHEME, peerFiles, { isCaseSensitive: true, isReadonly: true }),
 		vscode.window.registerTreeDataProvider('handide.peers', peersTree),
 	);
 	peersTree.load();
-	memento = context.globalState;
-	selfId = context.extension.id;
-	selfPath = context.extensionPath;
 	startBridge(context);
+	// Yield once for command registration, then warm the last agent alongside layout
+	// setup. Neither layout commands nor an artificial delay should hold it back.
+	const warmTimer = setTimeout(warmLastAgent, 0);
 	takeHandoff();
 	// While this editor is in front: the button on the desktop may be pressed at any time.
 	const handoffTimer = setInterval(() => vscode.window.state.focused && takeHandoff(), 5_000);
 	context.subscriptions.push(
-		{ dispose: () => { clearInterval(handoffTimer); clearTimeout(revealTimer); } },
+		{ dispose: () => { clearInterval(handoffTimer); clearTimeout(warmTimer); clearTimeout(revealTimer); } },
 		vscode.window.onDidChangeWindowState((s) => s.focused && takeHandoff()),
 	);
 	await moveViewsToPanel();
-	setTimeout(warmLastAgent, 1200);
+	await restoreReloadViews().catch((err) => console.warn(`[handide] could not restore interrupted webview recreation: ${err.message}`));
 }
 
 function deactivate() {}

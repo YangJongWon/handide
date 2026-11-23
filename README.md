@@ -56,9 +56,13 @@ cd ~/my-project
 handide
 ```
 
-**3. Scan the QR code** with the phone camera (same Wi-Fi). The terminal QR too small? Open **http://localhost:9000/__handide/connect** on the PC for a big one.
+**3. Set up Tailscale.** Run `handide remote` for the normal installation and sign-in, then start `handide`. No administrator API key or host-tag registration is needed. `handide remote setup` is also available; inspect the connection with `handide remote status`. [Connection commands](docs/tailscale-app-addresses.md)
 
-On the first visit, accept the certificate warning once (handide makes its own HTTPS certificate for your PC).
+Turn on Tailscale on the phone with the same account, then use the **handide · Tailscale** link or QR. The default main address is `https://<pc>.<tailnet>.ts.net`.
+
+`localhost` is a PC-only setup address. To display a larger QR code on the PC, open `http://localhost:9000/__handide/connect`.
+
+Only the same-Wi-Fi LAN fallback uses a self-signed certificate and may show a certificate warning. Tailscale HTTPS uses a valid certificate.
 
 <details>
 <summary>Certificate warning, step by step</summary>
@@ -148,6 +152,10 @@ The menu on the phone then shows a **PCs** row: tap one to open that PC's VS Cod
 - **The AI·extensions drawer shows any extension's views**: agents (Claude Code, Codex, VS Code's Chat…) and extensions that normally sit in the primary side bar or the panel. Tap the name in the bar to pick one; its own buttons (new chat, history, refresh) stay next to it. VS Code has no full-screen primary side bar, so those views are moved into the secondary side bar while shown, and moved back when you pick another.
 - **🎤 in the AI bar**: talk to the agent. Speech is recognized by the phone's browser (Chrome: Google, Safari: Apple) and typed into VS Code's chat input; for extension agents the text is copied, to paste into their input. Tap the mic again or the transcript to stop. The language follows the phone (`"voiceLang": "en-US"` in the config overrides it).
 - Word wrap on, no minimap, autosave after 1.5 s.
+
+## Extension picker order
+
+In the AI extension picker, drag the handle on the left of a row to change its order. Stable view IDs are saved in `agent-order.json` in the PC's handide data directory and cached in the browser, so the order survives sessions, reconnects and server restarts. Hidden views retain their positions when shown again.
 
 ## Export and email notification history
 
