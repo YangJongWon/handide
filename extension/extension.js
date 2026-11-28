@@ -405,26 +405,28 @@ async function upload({ name, data }) {
 const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', bmp: 'image/bmp', avif: 'image/avif' };
 const imageType = (name) => IMAGE_TYPES[path.extname(name).slice(1).toLowerCase()];
 
-/** One saved image by its file name; never a path, so nothing outside the folder is reached. */
+/** One saved upload by its file name; never a path, so nothing outside the folder is reached. */
 function uploadUri(name) {
 	const root = vscode.workspace.workspaceFolders?.[0]?.uri;
 	if (!root) throw new Error('open a workspace folder first');
-	if (typeof name !== 'string' || !name || path.basename(name) !== name || !imageType(name)) throw new Error('not an uploaded image');
+	if (typeof name !== 'string' || !name || path.basename(name) !== name || name.startsWith('.')) throw new Error('not an uploaded file');
 	return vscode.Uri.joinPath(root, '.handide', 'uploads', name);
 }
 
-/** The saved images, newest first, for the layer's gallery. */
+/** The saved uploads (images and other files), newest first, for the layer's gallery. */
 async function uploads() {
 	const root = vscode.workspace.workspaceFolders?.[0]?.uri;
 	if (!root) return [];
 	const dir = vscode.Uri.joinPath(root, '.handide', 'uploads');
 	const entries = await vscode.workspace.fs.readDirectory(dir).then((e) => e, () => []);
+	const favs = await favorites();
 	const items = await Promise.all(
 		entries
-			.filter(([name, type]) => type === vscode.FileType.File && imageType(name))
+			.filter(([name, type]) => type === vscode.FileType.File && !name.startsWith('.'))
 			.map(async ([name]) => {
-				const s = await vscode.workspace.fs.stat(vscode.Uri.joinPath(dir, name));
-				return { name, relative: `.handide/uploads/${name}`, mtime: s.mtime, size: s.size };
+				const uri = vscode.Uri.joinPath(dir, name);
+				const s = await vscode.workspace.fs.stat(uri);
+				return { name, relative: `.handide/uploads/${name}`, path: uri.fsPath, image: !!imageType(name), favorite: favs.has(name), mtime: s.mtime, size: s.size };
 			}),
 	);
 	return items.sort((a, b) => b.mtime - a.mtime).slice(0, 200);
@@ -432,12 +434,62 @@ async function uploads() {
 
 async function readUpload({ name }) {
 	const bytes = await vscode.workspace.fs.readFile(uploadUri(name));
-	return { type: imageType(name), data: Buffer.from(bytes).toString('base64') };
+	return { type: imageType(name) || 'application/octet-stream', data: Buffer.from(bytes).toString('base64') };
 }
 
 async function deleteUpload({ name }) {
 	await vscode.workspace.fs.delete(uploadUri(name), { useTrash: false });
+	const favs = await favorites();
+	if (favs.delete(name)) await saveFavorites(favs);
 	return true;
+}
+
+// Favorites: one list in the folder itself (.handide/uploads/.favorites.json), so every
+// phone sees the same stars; a dot file, never listed as an upload.
+function favoritesUri() {
+	const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+	if (!root) throw new Error('open a workspace folder first');
+	return vscode.Uri.joinPath(root, '.handide', 'uploads', '.favorites.json');
+}
+async function favorites() {
+	try {
+		const list = JSON.parse(Buffer.from(await vscode.workspace.fs.readFile(favoritesUri())).toString('utf8'));
+		return new Set(Array.isArray(list) ? list : []);
+	} catch {
+		return new Set();
+	}
+}
+async function saveFavorites(set) {
+	await vscode.workspace.fs.writeFile(favoritesUri(), Buffer.from(JSON.stringify([...set])));
+}
+async function setFavorite({ names, on }) {
+	const favs = await favorites();
+	for (const n of Array.isArray(names) ? names : []) {
+		uploadUri(n); // a real upload's name only
+		if (on) favs.add(n);
+		else favs.delete(n);
+	}
+	await saveFavorites(favs);
+	return true;
+}
+
+/** A new name for an upload; its saved-at stamp stays in front, so the order holds. */
+async function renameUpload({ name, to }) {
+	const from = uploadUri(name);
+	const clean = path.basename(String(to || '')).trim().replace(/[^\p{L}\p{N}._ -]+/gu, '-').replace(/^\.+/, '');
+	if (!clean) throw new Error('empty name');
+	const stamp = /^\d{4}-\d\d-\d\dT[\d-]+Z-/.exec(name)?.[0] || '';
+	const next = `${stamp}${clean}`;
+	if (next === name) return { name };
+	const target = uploadUri(next);
+	if (await vscode.workspace.fs.stat(target).then(() => true, () => false)) throw new Error('a file with that name exists');
+	await vscode.workspace.fs.rename(from, target, { overwrite: false });
+	const favs = await favorites();
+	if (favs.delete(name)) {
+		favs.add(next);
+		await saveFavorites(favs);
+	}
+	return { name: next, relative: `.handide/uploads/${next}`, path: target.fsPath };
 }
 
 // ---------------------------------------------------------------- other PCs' projects
@@ -952,6 +1004,8 @@ async function activate(context) {
 		vscode.commands.registerCommand('handide.uploads', uploads),
 		vscode.commands.registerCommand('handide.readUpload', readUpload),
 		vscode.commands.registerCommand('handide.deleteUpload', deleteUpload),
+		vscode.commands.registerCommand('handide.renameUpload', renameUpload),
+		vscode.commands.registerCommand('handide.favoriteUploads', setFavorite),
 		vscode.commands.registerCommand('handide.installedExtensions', installedExtensions),
 		vscode.commands.registerCommand('handide.manageExtension', manageExtension),
 		vscode.commands.registerCommand('handide.searchExtensions', searchExtensions),

@@ -16,7 +16,7 @@
 // handide profile, layer.config.json and projects are never touched.
 // Writes check-output/report.json and one screenshot per step; exits 1 on failure.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, ROOT, SAMPLE, killTree, loadPlaywright, startProxy } from './lib/proxy.mjs';
 import { grantTrust, trustDisabled } from './lib/trust.mjs';
@@ -88,7 +88,7 @@ async function checkDevice(target, ctx) {
 	const otherErrors = [];
 	page.on('pageerror', (e) => {
 		const stack = e.stack ?? '';
-		if (/__handide|mobile\.js/.test(stack) || !/https?:\/\//.test(stack)) errors.push(e.message);
+		if (/__handide|mobile\.js/.test(stack) || !/https?:\/\//.test(stack)) errors.push(`${e.message} @ ${(/mobile\.js[^\s)]*/.exec(stack)?.[0] ?? stack.split('\n')[1]?.trim() ?? '')}`);
 		else otherErrors.push(`${e.message} @ ${(/https?:\/\/[^\s)]+/.exec(stack)?.[0] ?? '').replace(/^https?:\/\/[^/]+/, '').slice(0, 80)}`);
 	});
 	// A handide-peer:// path alone does not make it the layer's: with other PCs in the
@@ -621,6 +621,255 @@ async function checkDevice(target, ctx) {
 			return {
 				ok: dirShown && onDisk && t === fileName,
 				detail: `folder ${dirShown ? 'in the tree' : 'missing'}; ${dirName}/${fileName} ${onDisk ? 'on disk' : 'missing'}; title "${t}"`,
+			};
+		});
+	}
+
+	// A long-pressed file in the drawer: to the phone (an .apk with Android's install type),
+	// share, link; an .ipa also gets an iOS install link (HTTPS only: over plain http the
+	// phone says so).
+	if (!builtinMode && ctx.workspace) {
+		await step('file-actions', async () => {
+			const apk = `app-${slug}.apk`;
+			const ipa = `app-${slug}.ipa`;
+			writeFileSync(join(ctx.workspace, apk), `fake apk ${slug}`);
+			writeFileSync(join(ctx.workspace, ipa), readFileSync(join(ROOT, 'scripts', 'fixtures', 'test-app.ipa')));
+			const longPress = (name) =>
+				page.evaluate(async (name) => {
+					const row = [...document.querySelectorAll('#hd-drawer .hd-row')].find((r) => r.textContent.trim().endsWith(name));
+					if (!row) return false;
+					const r = row.getBoundingClientRect();
+					const at = { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.left + 40, clientY: r.top + r.height / 2, bubbles: true };
+					row.dispatchEvent(new PointerEvent('pointerdown', at));
+					await new Promise((ok) => setTimeout(ok, 700));
+					row.dispatchEvent(new PointerEvent('pointerup', at));
+					return true;
+				}, name);
+			await menu('files');
+			await page.waitForTimeout(1000);
+			await tap('#hd-drawer .hd-icon-btn:has(.codicon-refresh)'); // the files made just now
+			await page.locator('#hd-drawer .hd-row', { hasText: ipa }).waitFor({ timeout: 10_000 }).catch(() => {});
+			const found = await longPress(apk);
+			await page.locator('#hd-notice[data-file]').waitFor({ timeout: 5000 }).catch(() => {});
+			const apkActs = await page.$$eval('#hd-notice[data-file] [data-file-act]', (els) => els.map((e) => e.dataset.fileAct));
+			const dl = await page.evaluate(async (path) => {
+				const r = await fetch(`/__handide/download?path=${encodeURIComponent(path)}`);
+				return { status: r.status, type: r.headers.get('content-type'), body: await r.text() };
+			}, join(ctx.workspace, apk));
+			await page.evaluate(() => document.getElementById('hd-notice')?.remove());
+			await longPress(ipa);
+			await page.locator('#hd-notice[data-file]').waitFor({ timeout: 5000 }).catch(() => {});
+			const ipaActs = await page.$$eval('#hd-notice[data-file] [data-file-act]', (els) => els.map((e) => e.dataset.fileAct));
+			await tap('#hd-notice [data-file-act="ios"]').catch(() => {});
+			await page.waitForTimeout(1500);
+			const iosShown = await page.evaluate(() => {
+				const notice = document.querySelector('#hd-notice[data-share]');
+				if (notice) return `link: ${notice.querySelector('.hd-share-app')?.textContent || ''}`;
+				return `toast: ${document.getElementById('hd-toast')?.textContent || ''}`;
+			});
+			await page.evaluate(() => document.getElementById('hd-notice')?.remove());
+			await tap('#hd-drawer .hd-icon-btn:has(.codicon-close)').catch(() => {}); // as the steps before left it
+			await page.waitForTimeout(500);
+			const actsOk = JSON.stringify(apkActs) === JSON.stringify(['download', 'share', 'link']) && JSON.stringify(ipaActs) === JSON.stringify(['download', 'share', 'link', 'ios']);
+			const dlOk = dl.status === 200 && dl.type === 'application/vnd.android.package-archive' && dl.body === `fake apk ${slug}`;
+			const iosOk = /테스트 앱 · 1\.2\.3/.test(iosShown) || /HTTPS/.test(iosShown);
+			return {
+				ok: found && actsOk && dlOk && iosOk,
+				detail: `apk: ${apkActs.join(', ') || 'no actions'}; download ${dl.status} ${dl.type}; ipa: ${ipaActs.join(', ')}; iOS ${iosShown.slice(0, 80)}`,
+			};
+		});
+	}
+
+	// The attach button takes any file, not only images: an Arduino sketch is saved under
+	// .handide/uploads and put straight into the agent's input as a file, with Copy on the
+	// alert. An extension agent's input sits in a webview; one with a text box is shown
+	// first when this machine has it. The gallery lists the file and opens it in the editor.
+	if (!builtinMode && ctx.workspace) {
+		await step('attach-file', async () => {
+			// The text box in the webview on screen, as the layer finds it (layer/mobile.js: webviewInput).
+			const webviewField = () =>
+				page.evaluate(() => {
+					for (const host of document.querySelectorAll('iframe[src*="/webview/browser/pre/"]')) {
+						const r = host.getBoundingClientRect();
+						if (r.width < 40 || r.height < 40 || getComputedStyle(host).visibility === 'hidden') continue;
+						const docs = [];
+						try {
+							docs.push(host.contentDocument, ...[...host.contentDocument.querySelectorAll('iframe')].map((f) => f.contentDocument));
+						} catch {}
+						for (const d of docs.filter(Boolean)) {
+							const f = [...d.querySelectorAll('textarea, [contenteditable="true"], [contenteditable="plaintext-only"], [contenteditable=""]')].filter((x) => x.getBoundingClientRect().width > 40).pop();
+							if (f) return { text: f.tagName === 'TEXTAREA' ? f.value : f.textContent };
+						}
+					}
+					return null;
+				});
+			let agent = 'none with a text box';
+			await menu('ai');
+			await page.waitForTimeout(1500);
+			await tap('#hd-viewbar [data-act="agents"]');
+			await page.waitForSelector('#hd-agents:not([hidden]) .hd-agent', { timeout: 10_000 }).catch(() => {});
+			const candidates = await page.$$eval('#hd-agents [data-agent]', (els) => els.filter((e) => e.querySelector('[data-settings]')).map((e) => [e.getAttribute('data-agent'), e.textContent.trim()]));
+			await tap('#hd-viewbar [data-act="agents"]');
+			for (const [id, name] of candidates.slice(0, 4)) {
+				await tap('#hd-viewbar [data-act="agents"]');
+				await page.waitForSelector('#hd-agents:not([hidden]) .hd-agent', { timeout: 10_000 }).catch(() => {});
+				await tap(`#hd-agents [data-agent="${id}"]`, { x: 16, y: 14 }); // the name's side: the settings gear sits after the name
+				await page.waitForTimeout(1500);
+				if (!(await shownParts()).auxiliarybar) await menu('ai');
+				let field = null;
+				for (let i = 0; i < 16 && !field; i++) {
+					await page.waitForTimeout(500);
+					field = await webviewField();
+				}
+				if (field) {
+					agent = name;
+					break;
+				}
+			}
+			const name = `sketch-${slug}.ino`;
+			const body = `void setup() {}\nvoid loop() {} // ${slug}\n`;
+			const accept = await page.locator('#hd-file-input').getAttribute('accept');
+			await page.locator('#hd-file-input').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(body) });
+			const dir = join(ctx.workspace, '.handide', 'uploads');
+			let saved = null;
+			for (let i = 0; i < 20 && !saved; i++) {
+				await page.waitForTimeout(500);
+				saved = existsSync(dir) ? readdirSync(dir).find((f) => f.endsWith(`-${name}`)) : null;
+			}
+			const same = saved && readFileSync(join(dir, saved), 'utf8') === body;
+			await page.waitForTimeout(800);
+			const field = await webviewField();
+			const chat = await page.evaluate(() => [...document.querySelectorAll('textarea, [contenteditable]')].map((e) => e.value ?? e.textContent).join(' '));
+			const inserted = !!saved && ((field?.text || '') + chat).includes(saved);
+			const copyButton = (await page.locator('#hd-upload .hd-alert-btn').count()) > 0;
+			// The gallery: the file is listed with its name, and opens in the editor.
+			if (!(await shownParts()).auxiliarybar) await menu('ai');
+			await page.waitForTimeout(1000);
+			await tap('#hd-viewbar [data-act="gallery"]').catch(() => {});
+			const tile = page.locator(`#hd-gallery .hd-gallery-tile[data-name="${saved}"]`);
+			await tile.waitFor({ timeout: 10_000 }).catch(() => {});
+			const listed = (await tile.locator('.hd-gallery-file').count()) > 0;
+			let opened = false;
+			if (listed) {
+				await tap(tile.locator('.hd-gallery-pick'));
+				await page.waitForTimeout(500);
+				await tap('#hd-gallery [data-gallery-act="open"]');
+				await page.waitForTimeout(2500);
+				opened = (await title()) === saved;
+			} else await page.evaluate(() => document.querySelector('#hd-gallery .hd-gallery-head .hd-icon-btn')?.click());
+			const lastInsert = await page.evaluate(() => document.documentElement.dataset.hdLastInsert || 'none');
+			const intoAgent = (agent === 'none with a text box' ? 'no webview agent with a text box here' : inserted ? `put into ${agent}'s input` : `not put into ${agent}'s input (${lastInsert})`);
+			return {
+				ok: accept == null && !!saved && same && (agent === 'none with a text box' || (inserted && copyButton)) && listed && opened,
+				detail: `accept ${accept ?? 'any'}; ${saved ? `saved ${saved}${same ? '' : ' (content differs)'}` : 'not saved'}; ${intoAgent}${copyButton ? ', Copy on the alert' : ''}; gallery ${listed ? 'lists it' : 'does not list it'}${opened ? ', opens it in the editor' : ''}`,
+			};
+		});
+	}
+
+	// The uploads, several at once: pick two, copy their paths, hand them to the share sheet,
+	// make a link (opened here without the token: the file comes back), delete the two,
+	// then delete all. navigator.share and the clipboard are stood in for.
+	if (!builtinMode && ctx.workspace) {
+		await step('gallery-multi', async () => {
+			const dir = join(ctx.workspace, '.handide', 'uploads');
+			const names = [`a-${slug}.txt`, `b-${slug}.log`, `c-${slug}.ino`];
+			for (const n of names) {
+				await page.locator('#hd-file-input').setInputFiles({ name: n, mimeType: 'text/plain', buffer: Buffer.from(`content of ${n}\n`) });
+				for (let i = 0; i < 20 && !(existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(`-${n}`))); i++) await page.waitForTimeout(300);
+				await page.waitForTimeout(1200); // the upload alert, before the next one
+			}
+			const saved = names.map((n) => readdirSync(dir).find((f) => f.endsWith(`-${n}`)));
+			await page.evaluate(() => {
+				window.__hdCopied = '';
+				window.__hdShared = null;
+				Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void (window.__hdCopied = text), readText: async () => '' } });
+				navigator.canShare = () => true;
+				navigator.share = async (data) => void (window.__hdShared = (data.files || []).map((f) => f.name));
+			});
+			if (!(await shownParts()).auxiliarybar) await menu('ai');
+			await page.waitForTimeout(800);
+			await tap('#hd-viewbar [data-act="gallery"]');
+			await page.locator('#hd-gallery [data-gallery-head="select"]').waitFor({ timeout: 10_000 });
+			// Search, sort, a favorite (first, and alone under favorites only), a rename.
+			const order = async () => (await page.$$eval('#hd-gallery .hd-gallery-tile', (els) => els.map((e) => e.dataset.name))).filter((f) => saved.includes(f));
+			await page.locator('#hd-gallery .hd-gallery-search').fill(`c-${slug}`);
+			await page.waitForTimeout(300);
+			const searched = await order();
+			await page.locator('#hd-gallery .hd-gallery-search').fill('');
+			await page.locator('#hd-gallery .hd-gallery-sort').selectOption('name');
+			await page.waitForTimeout(300);
+			const byName = await order();
+			await page.locator('#hd-gallery .hd-gallery-sort').selectOption('new');
+			await page.waitForTimeout(300);
+			const byNew = await order();
+			// The star at a tile's top right: on for a, on and off again for b.
+			await tap(`#hd-gallery .hd-gallery-tile[data-name="${saved[0]}"] .hd-gallery-fav`);
+			await page.waitForTimeout(800);
+			await tap(`#hd-gallery .hd-gallery-tile[data-name="${saved[1]}"] .hd-gallery-fav`);
+			await page.waitForTimeout(800);
+			await tap(`#hd-gallery .hd-gallery-tile[data-name="${saved[1]}"] .hd-gallery-fav`);
+			await page.waitForTimeout(800);
+			const offAgain = (await page.locator(`#hd-gallery .hd-gallery-tile[data-name="${saved[1]}"] .hd-gallery-fav.on`).count()) === 0 && !readFileSync(join(dir, '.favorites.json'), 'utf8').includes(saved[1]);
+			const favFirst = (await order())[0] === saved[0] && (await page.locator(`#hd-gallery .hd-gallery-tile[data-name="${saved[0]}"] .hd-gallery-fav.on`).count()) > 0 && offAgain;
+			const favOnDisk = existsSync(join(dir, '.favorites.json')) && readFileSync(join(dir, '.favorites.json'), 'utf8').includes(saved[0]);
+			await tap('#hd-gallery .hd-gallery-favonly');
+			await page.waitForTimeout(300);
+			const favOnly = await page.$$eval('#hd-gallery .hd-gallery-tile', (els) => els.map((e) => e.dataset.name));
+			await tap('#hd-gallery .hd-gallery-favonly');
+			await tap(`#hd-gallery .hd-gallery-tile[data-name="${saved[2]}"] .hd-gallery-pick`);
+			page.once('dialog', (d) => d.accept(`renamed-${slug}.ino`));
+			await tap('#hd-gallery [data-gallery-act="rename"]');
+			let renamed = null;
+			for (let i = 0; i < 20 && !renamed; i++) {
+				await page.waitForTimeout(300);
+				renamed = readdirSync(dir).find((f) => f.endsWith(`-renamed-${slug}.ino`)) || null;
+			}
+			const renameOk = !!renamed && !readdirSync(dir).includes(saved[2]) && renamed.slice(0, 24) === saved[2].slice(0, 24);
+			await page.evaluate(() => document.querySelector('#hd-gallery .hd-gallery-view-head .hd-icon-btn')?.click());
+			if (renamed) saved[2] = renamed;
+			const toolsOk =
+				searched.length === 1 &&
+				searched[0].endsWith(`c-${slug}.ino`) &&
+				JSON.stringify(byName) === JSON.stringify([...byName].sort((a, b) => a.replace(/^.*?Z-/, '').localeCompare(b.replace(/^.*?Z-/, '')))) &&
+				byNew[0].endsWith(`c-${slug}.ino`) &&
+				favFirst &&
+				favOnDisk &&
+				favOnly.length === 1 &&
+				favOnly[0] === saved[0] &&
+				renameOk;
+			const toolsDetail = `search ${searched.length === 1 ? 'finds one' : JSON.stringify(searched)}; name order ${byName.map((f) => f.replace(/^.*?Z-/, '')).join(',')}; newest ${byNew[0]?.replace(/^.*?Z-/, '')}; star ${favFirst ? 'on a: first, filled; on and off b' : 'did not work'}${favOnDisk ? ', on the PC' : ', not saved'}; favorites only ${favOnly.length}; rename ${renameOk ? 'kept the stamp' : renamed || 'failed'}`;
+			await tap('#hd-gallery [data-gallery-head="select"]');
+			for (const f of saved.slice(0, 2)) await tap(`#hd-gallery .hd-gallery-tile[data-name="${f}"] .hd-gallery-pick`);
+			const head = (await page.locator('#hd-gallery .hd-gallery-head strong').innerText()).trim();
+			await tap('#hd-gallery [data-gallery-bar="copy"]');
+			await page.waitForTimeout(300);
+			const copied = await page.evaluate(() => window.__hdCopied);
+			await page.waitForTimeout(1500); // the files read ahead for the share sheet
+			await tap('#hd-gallery [data-gallery-bar="share"]');
+			await page.waitForTimeout(800);
+			const shared = await page.evaluate(() => window.__hdShared);
+			await tap('#hd-gallery [data-gallery-bar="link"]');
+			await page.locator('#hd-notice[data-share] svg').waitFor({ timeout: 10_000 });
+			const url = (await page.locator('#hd-notice[data-share] .hd-share-url').innerText()).trim();
+			const list = await fetch(url).then((r) => r.text()).catch((e) => `error ${e.message}`);
+			const first = await fetch(`${url}0`).then((r) => r.text()).catch((e) => `error ${e.message}`);
+			await page.evaluate(() => document.getElementById('hd-notice')?.remove());
+			page.once('dialog', (d) => d.accept());
+			await tap('#hd-gallery [data-gallery-bar="delete"]');
+			await page.waitForTimeout(2000);
+			const left = readdirSync(dir);
+			const twoGone = !left.includes(saved[0]) && !left.includes(saved[1]) && left.includes(saved[2]);
+			page.once('dialog', (d) => d.accept());
+			await tap('#hd-gallery [data-gallery-head="deleteAll"]');
+			await page.waitForTimeout(2500);
+			const allGone = readdirSync(dir).filter((f) => !f.startsWith('.')).length === 0;
+			await page.evaluate(() => document.querySelector('#hd-gallery [data-gallery-head="close"]')?.click());
+			await page.evaluate(() => delete navigator.clipboard).catch(() => {});
+			const sharedOk = JSON.stringify((shared || []).slice().sort()) === JSON.stringify(names.slice(0, 2).sort());
+			const linkOk = list.includes(names[0]) && list.includes(names[1]) && [0, 1].some((k) => first === `content of ${names[k]}\n`);
+			return {
+				ok: toolsOk && /2/.test(head) && saved.slice(0, 2).every((f) => copied.includes(f)) && sharedOk && linkOk && twoGone && allGone,
+				detail: `${toolsDetail}; head "${head}"; copied ${saved.slice(0, 2).every((f) => copied.includes(f)) ? 'both paths' : `"${copied.slice(0, 60)}"`}; shared ${JSON.stringify(shared)}; link ${linkOk ? 'lists both, serves the file without the token' : `"${list.slice(0, 60)}" / "${first.slice(0, 40)}"`}; delete two ${twoGone}; delete all ${allGone}`,
 			};
 		});
 	}

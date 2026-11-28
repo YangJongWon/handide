@@ -1503,7 +1503,7 @@ html.hd-mobile .hd-gallery-pick small {
 html.hd-mobile .hd-gallery-del {
 	position: absolute;
 	top: 4px;
-	right: 4px;
+	left: 4px;
 	width: 30px;
 	height: 30px;
 	display: flex;
@@ -1649,3 +1649,72 @@ html.hd-mobile #hd-link-drop-preview[data-side='right'] { inset: var(--hd-top, 0
 
 /* An extension hidden from the agent list (the eye in "Manage extensions"): dimmed. */
 .hd-extension-hidden .hd-extension-main { opacity: 0.5; }
+
+/* An alert with a button beside its text (Copy after an upload went into the input). */
+html.hd-mobile .hd-alert .hd-alert-btn {
+	flex: none;
+	align-self: center;
+	padding: 8px 12px;
+	border-radius: 10px;
+	font-weight: 600;
+	background: color-mix(in srgb, var(--hd-bg) 18%, transparent);
+}
+/* Uploads that are not images: the file name on the tile and in the view. */
+html.hd-mobile .hd-gallery-file {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	width: 100%;
+	aspect-ratio: 1;
+	padding: 8px;
+	box-sizing: border-box;
+	background: var(--hd-surface, rgba(127, 127, 127, 0.12));
+	border-radius: 8px;
+}
+html.hd-mobile .hd-gallery-file .codicon { font-size: 28px; }
+html.hd-mobile .hd-gallery-file b { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; text-align: center; }
+html.hd-mobile .hd-gallery-view-name { display: none; }
+html.hd-mobile .hd-gallery-view-file img { display: none; }
+html.hd-mobile .hd-gallery-view-file .hd-gallery-view-name { display: block; flex: 1; padding: 24px 16px; font-size: 16px; overflow-wrap: anywhere; text-align: center; }
+html.hd-mobile .hd-gallery-view-file [data-gallery-act="image"] { display: none; }
+html.hd-mobile .hd-gallery-view:not(.hd-gallery-view-file) [data-gallery-act="open"] { display: none; }
+
+/* The uploads: text buttons in the head, a check on picked tiles, the bar for what is picked. */
+html.hd-mobile .hd-gallery-text-btn { appearance: none; border: 0; background: none; color: var(--hd-accent, #3b82f6); font: inherit; font-weight: 600; padding: 8px 10px; }
+html.hd-mobile .hd-gallery-tile { position: relative; }
+html.hd-mobile .hd-gallery-check { display: none; position: absolute; top: 6px; left: 6px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: rgba(0, 0, 0, 0.35); color: #fff; place-items: center; pointer-events: none; }
+html.hd-mobile #hd-gallery.hd-selecting .hd-gallery-check { display: grid; }
+html.hd-mobile #hd-gallery.hd-selecting .hd-gallery-check .codicon { visibility: hidden; font-size: 14px; }
+html.hd-mobile #hd-gallery.hd-selecting .hd-selected .hd-gallery-check { background: var(--hd-accent, #3b82f6); }
+html.hd-mobile #hd-gallery.hd-selecting .hd-selected .hd-gallery-check .codicon { visibility: visible; }
+html.hd-mobile #hd-gallery.hd-selecting .hd-selected .hd-gallery-pick { outline: 3px solid var(--hd-accent, #3b82f6); outline-offset: -3px; border-radius: 8px; }
+html.hd-mobile #hd-gallery.hd-selecting .hd-gallery-del { display: none; }
+html.hd-mobile .hd-gallery-bar { display: flex; justify-content: space-around; gap: 4px; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hd-border, rgba(127, 127, 127, 0.3)); }
+html.hd-mobile .hd-gallery-bar[hidden] { display: none; }
+html.hd-mobile .hd-gallery-bar button { appearance: none; border: 0; background: none; color: inherit; font: inherit; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; min-width: 52px; }
+html.hd-mobile .hd-gallery-bar button:disabled { opacity: 0.35; }
+html.hd-mobile .hd-gallery-bar .codicon { font-size: 20px; }
+/* The link for others and its QR code. */
+html.hd-mobile .hd-share-qr { width: min(240px, 70vw); margin: 10px auto 6px; background: #fff; border-radius: 8px; }
+html.hd-mobile .hd-share-qr svg { display: block; width: 100%; height: auto; }
+html.hd-mobile .hd-share-url { display: block; font-size: 12px; overflow-wrap: anywhere; margin: 4px 0; }
+
+/* Search, sort and favorites only, under the uploads head; a star on favorite tiles. */
+html.hd-mobile .hd-gallery-tools { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px; }
+html.hd-mobile .hd-gallery-tools[hidden] { display: none; }
+html.hd-mobile .hd-gallery-search { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--hd-border, rgba(127, 127, 127, 0.35)); background: transparent; color: inherit; font: inherit; font-size: 16px; }
+html.hd-mobile .hd-gallery-sort { height: 36px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--hd-border, rgba(127, 127, 127, 0.35)); background: transparent; color: inherit; font: inherit; font-size: 14px; }
+html.hd-mobile .hd-gallery-favonly[aria-pressed="true"] { color: #e8a317; }
+/* The star at a tile's top right: outline when not a favorite, filled yellow when it is. */
+html.hd-mobile .hd-gallery-fav { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; }
+html.hd-mobile .hd-gallery-fav.on { color: #f5b301; }
+html.hd-mobile #hd-gallery.hd-selecting .hd-gallery-fav { display: none; }
+html.hd-mobile .hd-gallery-actions { flex-wrap: wrap; }
+
+/* A long-pressed file: its path, then the actions one per row. */
+html.hd-mobile .hd-file-path { display: block; font-size: 12px; opacity: 0.7; overflow-wrap: anywhere; margin: 2px 0 8px; }
+html.hd-mobile .hd-file-actions { flex-direction: column; align-items: stretch; }
+html.hd-mobile .hd-share-app { margin: 4px 0 0; font-weight: 600; }
+html.hd-mobile .hd-share-page { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }

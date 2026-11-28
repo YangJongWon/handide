@@ -35,6 +35,7 @@ const STRINGS = {
 		'menu.ai': 'AI · Extensions',
 		'menu.extensions': 'Extensions',
 		'menu.camera': 'PC webcam',
+		'menu.droid': 'Android',
 		'aria.camera': 'Use as PC webcam',
 		'camera.title': 'PC webcam',
 		'camera.connecting': 'Connecting to the PC…',
@@ -112,11 +113,11 @@ const STRINGS = {
 		'action.paste': 'Paste',
 		'action.newTerminal': 'New Terminal',
 		'action.killTerminal': 'Kill Terminal',
-		'action.attach': 'Attach Image',
-		'action.gallery': 'Uploaded Images',
-		'gallery.empty': 'No images uploaded yet. Tap + to add one.',
+		'action.attach': 'Attach File',
+		'action.gallery': 'Uploads',
+		'gallery.empty': 'Nothing uploaded yet. Tap + to add a file.',
 		'gallery.failed': 'The image list could not be loaded.',
-		'gallery.delete': 'Delete this image?',
+		'gallery.delete': 'Delete this item?',
 		'gallery.deleted': 'Deleted.',
 		'gallery.use': 'Send to agent',
 		'gallery.copyPath': 'Copy path',
@@ -134,6 +135,42 @@ const STRINGS = {
 		'img.saving': 'Saving the image…',
 		'img.saveFailed': 'The image could not be saved.',
 		'img.reference': 'Please check this screenshot: {1}',
+		'file.reference': 'Please check this file: {1}',
+		'upload.inserted': 'Put into the input box',
+		'gallery.open': 'Open in editor',
+		'gallery.search': 'Search',
+		'gallery.sortNew': 'Newest',
+		'gallery.sortOld': 'Oldest',
+		'gallery.sortName': 'Name',
+		'gallery.sortSize': 'Size',
+		'gallery.sortType': 'Type',
+		'gallery.favorite': 'Favorite',
+		'gallery.unfavorite': 'Unfavorite',
+		'gallery.favOnly': 'Favorites only',
+		'gallery.rename': 'Rename',
+		'gallery.renameAsk': 'New name',
+		'gallery.renamed': 'Renamed.',
+		'gallery.noMatch': 'Nothing matches.',
+		'gallery.select': 'Select',
+		'gallery.selected': '{1} selected',
+		'gallery.selectAll': 'Select all',
+		'gallery.deleteAll': 'Delete all',
+		'gallery.deleteSome': 'Delete {1} item(s)?',
+		'gallery.deleteAllAsk': 'Delete all {1} uploaded items?',
+		'gallery.deletedN': '{1} deleted.',
+		'gallery.share': 'Share',
+		'gallery.link': 'Link · QR',
+		'share.again': 'Ready: tap Share once more.',
+		'share.until': 'Opens until {1}',
+		'share.copyLink': 'Copy link',
+		'share.linkCopied': 'Link copied.',
+		'share.failed': 'The link could not be made.',
+		'file.download': 'Save to phone',
+		'file.iosInstall': 'iOS install link',
+		'file.iosHttps': 'An iOS install link needs the HTTPS (ts.net) address of this PC.',
+		'file.iosBad': 'This .ipa could not be read: {1}',
+		'file.openPage': 'Open the install page',
+		'file.saving': 'Saving the file…',
 		'img.inserted': '{1} saved and inserted',
 		'img.saved': 'Saved to {1}. Paste it into the agent input box.',
 		'img.failed': 'The image could not be attached: {1}',
@@ -269,6 +306,7 @@ const STRINGS = {
 		'menu.ai': 'AI·확장',
 		'menu.extensions': '확장 관리',
 		'menu.camera': 'PC 웹캠',
+		'menu.droid': 'Android',
 		'aria.camera': 'PC 웹캠으로 사용',
 		'camera.title': 'PC 웹캠',
 		'camera.connecting': 'PC에 연결 중…',
@@ -346,11 +384,11 @@ const STRINGS = {
 		'action.paste': '붙여넣기',
 		'action.newTerminal': '새 터미널',
 		'action.killTerminal': '터미널 종료',
-		'action.attach': '이미지 첨부',
-		'action.gallery': '업로드한 이미지',
-		'gallery.empty': '아직 올린 이미지가 없습니다. +를 눌러 추가하세요.',
+		'action.attach': '파일 첨부',
+		'action.gallery': '업로드한 파일',
+		'gallery.empty': '아직 올린 파일이 없습니다. +를 눌러 추가하세요.',
 		'gallery.failed': '이미지 목록을 불러오지 못했습니다.',
-		'gallery.delete': '이 이미지를 삭제할까요?',
+		'gallery.delete': '이 항목을 삭제할까요?',
 		'gallery.deleted': '삭제했습니다.',
 		'gallery.use': '에이전트에 보내기',
 		'gallery.copyPath': '경로 복사',
@@ -368,6 +406,42 @@ const STRINGS = {
 		'img.saving': '이미지를 저장하는 중…',
 		'img.saveFailed': '이미지를 저장하지 못했습니다.',
 		'img.reference': '이 스크린샷을 확인해 주세요: {1}',
+		'file.reference': '이 파일을 확인해 주세요: {1}',
+		'upload.inserted': '입력창에 넣었습니다',
+		'gallery.open': '편집기에서 열기',
+		'gallery.search': '검색',
+		'gallery.sortNew': '최근순',
+		'gallery.sortOld': '오래된순',
+		'gallery.sortName': '이름순',
+		'gallery.sortSize': '크기순',
+		'gallery.sortType': '종류순',
+		'gallery.favorite': '즐겨찾기',
+		'gallery.unfavorite': '즐겨찾기 해제',
+		'gallery.favOnly': '즐겨찾기만',
+		'gallery.rename': '이름 바꾸기',
+		'gallery.renameAsk': '새 이름',
+		'gallery.renamed': '이름을 바꿨습니다.',
+		'gallery.noMatch': '맞는 파일이 없습니다.',
+		'gallery.select': '선택',
+		'gallery.selected': '{1}개 선택',
+		'gallery.selectAll': '모두 선택',
+		'gallery.deleteAll': '전체 삭제',
+		'gallery.deleteSome': '{1}개를 삭제할까요?',
+		'gallery.deleteAllAsk': '업로드한 {1}개를 모두 삭제할까요?',
+		'gallery.deletedN': '{1}개를 삭제했습니다.',
+		'gallery.share': '공유',
+		'gallery.link': '링크·QR',
+		'share.again': '준비됐습니다. 공유를 한 번 더 누르세요.',
+		'share.until': '{1}까지 열 수 있습니다',
+		'share.copyLink': '링크 복사',
+		'share.linkCopied': '링크를 복사했습니다.',
+		'share.failed': '링크를 만들지 못했습니다.',
+		'file.download': '폰으로 받기',
+		'file.iosInstall': 'iOS 설치 링크',
+		'file.iosHttps': 'iOS 설치 링크는 이 PC의 HTTPS(ts.net) 주소로 열었을 때만 만들 수 있습니다.',
+		'file.iosBad': '.ipa를 읽지 못했습니다: {1}',
+		'file.openPage': '설치 페이지 열기',
+		'file.saving': '파일을 저장하는 중…',
 		'img.inserted': '{1} 저장 및 입력 완료',
 		'img.saved': '{1}에 저장했습니다. 에이전트 입력창에 붙여넣으세요.',
 		'img.failed': '이미지 첨부 실패: {1}',
@@ -503,6 +577,7 @@ const STRINGS = {
 		'menu.ai': 'AI・拡張機能',
 		'menu.extensions': '拡張機能管理',
 		'menu.camera': 'PCウェブカメラ',
+		'menu.droid': 'Android',
 		'aria.camera': 'PCのウェブカメラとして使う',
 		'camera.title': 'PCウェブカメラ',
 		'camera.connecting': 'PCに接続中…',
@@ -580,8 +655,8 @@ const STRINGS = {
 		'action.paste': '貼り付け',
 		'action.newTerminal': '新しいターミナル',
 		'action.killTerminal': 'ターミナルを終了',
-		'action.attach': '画像を添付',
-		'action.gallery': 'アップロードした画像',
+		'action.attach': 'ファイルを添付',
+		'action.gallery': 'アップロードしたファイル',
 		'gallery.empty': 'まだ画像がありません。+ で追加できます。',
 		'gallery.failed': '画像の一覧を読み込めませんでした。',
 		'gallery.delete': 'この画像を削除しますか？',
@@ -602,6 +677,42 @@ const STRINGS = {
 		'img.saving': '画像を保存しています…',
 		'img.saveFailed': '画像を保存できませんでした。',
 		'img.reference': 'このスクリーンショットを確認してください: {1}',
+		'file.reference': 'このファイルを確認してください: {1}',
+		'upload.inserted': '入力欄に入れました',
+		'gallery.open': 'エディターで開く',
+		'gallery.search': '検索',
+		'gallery.sortNew': '新しい順',
+		'gallery.sortOld': '古い順',
+		'gallery.sortName': '名前順',
+		'gallery.sortSize': 'サイズ順',
+		'gallery.sortType': '種類順',
+		'gallery.favorite': 'お気に入り',
+		'gallery.unfavorite': 'お気に入り解除',
+		'gallery.favOnly': 'お気に入りのみ',
+		'gallery.rename': '名前を変更',
+		'gallery.renameAsk': '新しい名前',
+		'gallery.renamed': '名前を変更しました。',
+		'gallery.noMatch': '該当するファイルがありません。',
+		'gallery.select': '選択',
+		'gallery.selected': '{1}件選択',
+		'gallery.selectAll': 'すべて選択',
+		'gallery.deleteAll': 'すべて削除',
+		'gallery.deleteSome': '{1}件を削除しますか？',
+		'gallery.deleteAllAsk': 'アップロードした{1}件をすべて削除しますか？',
+		'gallery.deletedN': '{1}件を削除しました。',
+		'gallery.share': '共有',
+		'gallery.link': 'リンク・QR',
+		'share.again': '準備できました。もう一度共有を押してください。',
+		'share.until': '{1}まで開けます',
+		'share.copyLink': 'リンクをコピー',
+		'share.linkCopied': 'リンクをコピーしました。',
+		'share.failed': 'リンクを作成できませんでした。',
+		'file.download': 'スマホに保存',
+		'file.iosInstall': 'iOS インストールリンク',
+		'file.iosHttps': 'iOS インストールリンクは、この PC の HTTPS（ts.net）アドレスで開いたときだけ作れます。',
+		'file.iosBad': '.ipa を読み取れませんでした: {1}',
+		'file.openPage': 'インストールページを開く',
+		'file.saving': 'ファイルを保存しています…',
 		'img.inserted': '{1} を保存して入力しました',
 		'img.saved': '{1} に保存しました。エージェントの入力欄に貼り付けてください。',
 		'img.failed': '画像を添付できませんでした: {1}',
@@ -737,6 +848,7 @@ const STRINGS = {
 		'menu.ai': 'AI·扩展',
 		'menu.extensions': '扩展管理',
 		'menu.camera': 'PC 摄像头',
+		'menu.droid': 'Android',
 		'aria.camera': '用作 PC 摄像头',
 		'camera.title': 'PC 摄像头',
 		'camera.connecting': '正在连接 PC…',
@@ -814,8 +926,8 @@ const STRINGS = {
 		'action.paste': '粘贴',
 		'action.newTerminal': '新建终端',
 		'action.killTerminal': '终止终端',
-		'action.attach': '附加图片',
-		'action.gallery': '已上传的图片',
+		'action.attach': '附加文件',
+		'action.gallery': '已上传的文件',
 		'gallery.empty': '还没有上传图片。点 + 添加。',
 		'gallery.failed': '无法加载图片列表。',
 		'gallery.delete': '删除这张图片？',
@@ -836,6 +948,42 @@ const STRINGS = {
 		'img.saving': '正在保存图片…',
 		'img.saveFailed': '保存图片失败。',
 		'img.reference': '请查看这张截图：{1}',
+		'file.reference': '请查看这个文件：{1}',
+		'upload.inserted': '已放入输入框',
+		'gallery.open': '在编辑器中打开',
+		'gallery.search': '搜索',
+		'gallery.sortNew': '最新',
+		'gallery.sortOld': '最早',
+		'gallery.sortName': '名称',
+		'gallery.sortSize': '大小',
+		'gallery.sortType': '类型',
+		'gallery.favorite': '收藏',
+		'gallery.unfavorite': '取消收藏',
+		'gallery.favOnly': '仅收藏',
+		'gallery.rename': '重命名',
+		'gallery.renameAsk': '新名称',
+		'gallery.renamed': '已重命名。',
+		'gallery.noMatch': '没有匹配的文件。',
+		'gallery.select': '选择',
+		'gallery.selected': '已选 {1} 个',
+		'gallery.selectAll': '全选',
+		'gallery.deleteAll': '全部删除',
+		'gallery.deleteSome': '删除 {1} 个？',
+		'gallery.deleteAllAsk': '删除全部 {1} 个上传内容？',
+		'gallery.deletedN': '已删除 {1} 个。',
+		'gallery.share': '分享',
+		'gallery.link': '链接·二维码',
+		'share.again': '已准备好，请再按一次分享。',
+		'share.until': '{1} 前可打开',
+		'share.copyLink': '复制链接',
+		'share.linkCopied': '已复制链接。',
+		'share.failed': '无法创建链接。',
+		'file.download': '保存到手机',
+		'file.iosInstall': 'iOS 安装链接',
+		'file.iosHttps': '只有通过此电脑的 HTTPS（ts.net）地址打开时才能创建 iOS 安装链接。',
+		'file.iosBad': '无法读取此 .ipa：{1}',
+		'file.openPage': '打开安装页面',
+		'file.saving': '正在保存文件…',
 		'img.inserted': '已保存并输入 {1}',
 		'img.saved': '已保存到 {1}。请粘贴到智能体输入框。',
 		'img.failed': '附加图片失败：{1}',
@@ -1038,6 +1186,8 @@ const MENU_DEFS = {
 	// handremote's windows, widgets and tray (a separate project): shown only while it runs on the PC.
 	pc: { icon: 'device-desktop', label: 'menu.pc', screen: true },
 	camera: { icon: 'device-camera', label: 'menu.camera', camera: true },
+	// handdroid's cloud Android device (a separate project), in the preview.
+	droid: { icon: 'device-mobile', label: 'menu.droid', droid: true },
 };
 const DEFAULT_MENU = ['files', 'terminal', 'ai', 'quickOpen', 'palette', 'save', 'undo', 'redo'];
 
@@ -1056,7 +1206,7 @@ const VIEW_BARS = {
 	ai: { part: 'auxiliarybar', title: 'view.ai', side: 'right', agents: true, actions: [['copy', 'action.copy', 'copy'], ['clippy', 'action.paste', 'paste'], ['file-media', 'action.gallery', 'gallery'], ['attach', 'action.attach', 'uploadImage'], ['mic', 'action.voice', 'voice']] },
 };
 // Bar actions the layer handles itself instead of a VS Code command.
-const LAYER_ACTIONS = { voice: () => toggleVoice(), uploadImage: () => chooseImage(), gallery: () => openGallery(), copy: () => copySelection(), paste: () => pasteClipboard(), pasteTerminal: () => pasteToTerminal() };
+const LAYER_ACTIONS = { voice: () => toggleVoice(), uploadImage: () => chooseFile(), gallery: () => openGallery(), copy: () => copySelection(), paste: () => pasteClipboard(), pasteTerminal: () => pasteToTerminal() };
 
 const state = {
 	config: null,
@@ -1112,10 +1262,19 @@ function chooseImage() {
 	document.getElementById('hd-image-input')?.click();
 }
 
+/** The attach button: any file (an .ino sketch, a log, a PDF…), not only images. */
+function chooseFile() {
+	if (!state.bridge) return toast(t('img.needExt'));
+	document.getElementById('hd-file-input')?.click();
+}
+
+const isImageName = (name) => /\.(png|jpe?g|gif|webp|heic|heif|bmp|avif)$/i.test(name || '');
+
 async function uploadImage(file) {
 	if (!file) return;
 	if (file.size > 15 * 1024 * 1024) return toast(t('img.tooBig'));
-	toast(t('img.saving'));
+	const image = !file.name || isImageName(file.name) || /^image\//.test(file.type);
+	toast(t(image ? 'img.saving' : 'file.saving'));
 	try {
 		const data = await new Promise((resolve, reject) => {
 			const reader = new FileReader();
@@ -1126,29 +1285,100 @@ async function uploadImage(file) {
 		const saved = await bridgeCall('handide.upload', { name: file.name || 'screenshot.png', data });
 		if (!saved?.relative) return toast(t('img.saveFailed'));
 		gallery.items = null; // listed again on the next open
-		useUpload(saved.relative);
+		useUpload(saved.relative, !image);
 	} catch (err) {
 		toast(t('img.failed', err.message));
 	}
 }
 
-/** Hands a saved image's path to the agent: typed into its input, or kept on screen to copy. */
-function useUpload(relative) {
-	const reference = t('img.reference', relative);
-	const target = document.querySelector(state.selectors.chatInput);
-	if (target?.getBoundingClientRect().width) {
-		pasteInto(target, reference);
-		toast(t('img.inserted', relative));
+/**
+ * Hands a saved upload's path to the agent: put straight into its input (VS Code's chat or
+ * an extension agent's webview), with Copy on the alert for elsewhere; with no input in
+ * sight, the alert offers the copy.
+ */
+function useUpload(relative, file = false) {
+	const reference = t(file ? 'file.reference' : 'img.reference', relative);
+	if (insertIntoAgent(reference)) {
+		showAlert('hd-upload', t('upload.inserted'), {
+			detail: relative, historyText: t('notifications.image'), duration: 8000,
+			button: [t('action.copy'), () => copyText(reference, t('img.copied'))],
+		});
 	} else {
 		showUploaded(relative, reference);
 	}
+}
+
+// Extension agents (Claude Code, Codex, OpenCode…) draw their input inside a webview. handide
+// serves the webview's pages from the editor's own address (proxy/webview.mjs), so the layer
+// can reach into the one on screen and type there.
+function webviewInput() {
+	for (const host of document.querySelectorAll('iframe[src*="/webview/browser/pre/"]')) {
+		const r = host.getBoundingClientRect();
+		if (r.width < 40 || r.height < 40 || getComputedStyle(host).visibility === 'hidden') continue;
+		let doc = null;
+		try {
+			doc = host.contentDocument;
+		} catch {}
+		if (!doc) continue;
+		const docs = [doc];
+		for (const inner of doc.querySelectorAll('iframe')) {
+			try {
+				if (inner.contentDocument) docs.push(inner.contentDocument);
+			} catch {}
+		}
+		for (const d of docs) {
+			const fields = [...d.querySelectorAll('textarea, [contenteditable="true"], [contenteditable="plaintext-only"], [contenteditable=""]')].filter(
+				(f) => !f.disabled && !f.readOnly && f.getBoundingClientRect().width > 40,
+			);
+			if (fields.length) return fields.find((f) => f === d.activeElement) || fields[fields.length - 1];
+		}
+	}
+	return null;
+}
+
+/** Text typed at the end of a webview's text box, so its own app (React…) sees an input. */
+function typeInto(field, text) {
+	const d = field.ownerDocument;
+	field.focus({ preventScroll: true });
+	if (field.tagName === 'TEXTAREA') field.setSelectionRange(field.value.length, field.value.length);
+	else {
+		const range = d.createRange();
+		range.selectNodeContents(field);
+		range.collapse(false);
+		const sel = d.getSelection();
+		sel.removeAllRanges();
+		sel.addRange(range);
+	}
+	if (d.execCommand?.('insertText', false, text)) return;
+	if (field.tagName === 'TEXTAREA') {
+		const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+		setter ? setter.call(field, field.value + text) : (field.value += text);
+	} else field.append(d.createTextNode(text));
+	field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+}
+
+/** Into the agent's input on screen (a space before it after other text); false when there is none. */
+function insertIntoAgent(text) {
+	const chat = document.querySelector(state.selectors.chatInput);
+	if (chat?.getBoundingClientRect().width) {
+		const before = chat.editContext ? chat.editContext.text.slice(0, chat.editContext.selectionStart) : chat.value?.slice(0, chat.selectionStart) ?? '';
+		pasteInto(chat, before && !/\s$/.test(before) ? ` ${text}` : text);
+		document.documentElement.dataset.hdLastInsert = `chat ${chat.tagName}.${chat.className}`;
+		return true;
+	}
+	const field = webviewInput();
+	document.documentElement.dataset.hdLastInsert = field ? `webview ${field.tagName}.${field.className}` : 'none';
+	if (!field) return false;
+	const current = field.tagName === 'TEXTAREA' ? field.value : field.textContent;
+	typeInto(field, current && !/\s$/.test(current) ? ` ${text}` : text);
+	return true;
 }
 
 // ---------------------------------------------------------------- upload gallery
 
 // The images already in .handide/uploads, so one is picked again instead of re-uploaded.
 // Each is fetched through the bridge only as its tile scrolls into view, one at a time.
-const gallery = { items: null, urls: new Map(), queue: [], loading: false, observer: null, viewing: null };
+const gallery = { items: null, urls: new Map(), blobs: new Map(), queue: [], loading: false, observer: null, viewing: null, selecting: false, selected: new Set(), query: '', favOnly: false, sort: (() => { try { return localStorage.getItem('handide.gallerySort') || 'new'; } catch { return 'new'; } })() };
 
 async function openGallery() {
 	if (!state.bridge) return toast(t('img.needExt'));
@@ -1168,16 +1398,39 @@ async function openGallery() {
 }
 
 function closeGallery() {
+	setSelecting(false, true);
 	closeGalleryView();
 	document.getElementById('hd-gallery').hidden = true;
 	gallery.queue.length = 0;
 }
 
+const shownName = (name) => name.replace(/^\d{4}-\d\d-\d\dT[\d-]+Z-/, '');
+
+/** The uploads the grid shows: matching the search, favorites only if asked, sorted (favorites first). */
+function visibleUploads() {
+	const q = gallery.query.trim().toLowerCase();
+	const ext = (n) => (n.includes('.') ? n.split('.').pop().toLowerCase() : '');
+	const by = {
+		new: (a, b) => b.mtime - a.mtime,
+		old: (a, b) => a.mtime - b.mtime,
+		name: (a, b) => shownName(a.name).localeCompare(shownName(b.name), undefined, { numeric: true, sensitivity: 'base' }),
+		size: (a, b) => b.size - a.size,
+		type: (a, b) => ext(a.name).localeCompare(ext(b.name)) || b.mtime - a.mtime,
+	}[gallery.sort] || ((a, b) => b.mtime - a.mtime);
+	return (gallery.items || [])
+		.filter((i) => (!q || shownName(i.name).toLowerCase().includes(q)) && (!gallery.favOnly || i.favorite))
+		.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || by(a, b));
+}
+
 function renderGallery() {
+	renderGalleryBars();
 	const grid = document.querySelector('#hd-gallery .hd-gallery-grid');
 	gallery.observer?.disconnect();
 	gallery.queue.length = 0;
+	if (!gallery.items) return; // listed again on the next open (an upload came in)
 	if (!gallery.items.length) return grid.replaceChildren(el('p', { class: 'hd-empty' }, t('gallery.empty')));
+	const shown = visibleUploads();
+	if (!shown.length) return grid.replaceChildren(el('p', { class: 'hd-empty' }, t('gallery.noMatch')));
 	gallery.observer = new IntersectionObserver(
 		(seen) => {
 			for (const s of seen) {
@@ -1191,17 +1444,29 @@ function renderGallery() {
 	);
 	const when = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 	grid.replaceChildren(
-		...gallery.items.map((item) => {
-			const img = el('img', { alt: item.name, draggable: 'false' });
-			const url = gallery.urls.get(item.name);
-			if (url) img.src = url;
+		...shown.map((item) => {
+			const isFile = item.image === false;
+			// A file (an .ino sketch, a log…): its name in place of a picture.
+			const face = isFile
+				? el('span', { class: 'hd-gallery-file' }, icon('file'), el('b', {}, shownName(item.name)))
+				: el('img', { alt: item.name, draggable: 'false' });
+			const url = isFile ? null : gallery.urls.get(item.name);
+			if (url) face.src = url;
 			const tile = el(
 				'div',
-				{ class: 'hd-gallery-tile', 'data-name': item.name },
-				el('button', { class: 'hd-gallery-pick', type: 'button', 'aria-label': item.relative, onclick: () => viewGalleryItem(item) }, img, el('small', {}, when.format(item.mtime))),
+				{ class: `hd-gallery-tile${gallery.selected.has(item.name) ? ' hd-selected' : ''}`, 'data-name': item.name },
+				el(
+					'button',
+					{ class: 'hd-gallery-pick', type: 'button', 'aria-label': item.relative, onclick: () => (gallery.selecting ? toggleSelected(item) : viewGalleryItem(item)), onlongpress: () => (gallery.selecting || setSelecting(true), toggleSelected(item)) },
+					face,
+					el('small', {}, when.format(item.mtime)),
+				),
+				el('span', { class: 'hd-gallery-check', 'aria-hidden': 'true' }, icon('check')),
+				// Top right: the star, a tap adds or removes the favorite.
+				el('button', { class: `hd-gallery-fav${item.favorite ? ' on' : ''}`, type: 'button', 'aria-pressed': String(!!item.favorite), 'aria-label': t(item.favorite ? 'gallery.unfavorite' : 'gallery.favorite'), onclick: () => favoriteUploads([item], !item.favorite) }, icon(item.favorite ? 'star-full' : 'star-empty')),
 				el('button', { class: 'hd-gallery-del', type: 'button', 'aria-label': t('aria.deleteImage'), onclick: () => deleteGalleryItem(item) }, icon('trash')),
 			);
-			if (!url) gallery.observer.observe(tile);
+			if (!url && !isFile) gallery.observer.observe(tile);
 			return tile;
 		}),
 	);
@@ -1240,12 +1505,27 @@ async function viewGalleryItem(item) {
 	const view = document.querySelector('#hd-gallery .hd-gallery-view');
 	const img = view.querySelector('img');
 	gallery.viewing = item;
+	uploadFile(item).catch(() => {}); // ready for Share, which iOS allows only right in the tap
 	view.querySelector('.hd-gallery-view-head small').textContent = item.relative;
 	img.removeAttribute('src');
 	img.alt = item.name;
+	const isFile = item.image === false;
+	view.classList.toggle('hd-gallery-view-file', isFile);
+	paintGalleryView(item);
 	view.hidden = false;
+	if (isFile) return;
 	const url = await galleryUrl(item.name);
 	if (gallery.viewing === item && url) img.src = url;
+}
+
+function paintGalleryView(item) {
+	const view = document.querySelector('#hd-gallery .hd-gallery-view');
+	view.querySelector('.hd-gallery-view-head small').textContent = item.relative;
+	view.querySelector('.hd-gallery-view-name').textContent = item.image === false ? shownName(item.name) : '';
+	const fav = view.querySelector('[data-gallery-act="favorite"]');
+	if (fav) {
+		fav.replaceChildren(icon(item.favorite ? 'star-full' : 'star-empty'), el('span', {}, t(item.favorite ? 'gallery.unfavorite' : 'gallery.favorite')));
+	}
 }
 
 function closeGalleryView() {
@@ -1257,10 +1537,234 @@ function closeGalleryView() {
 function galleryAction(action) {
 	const item = gallery.viewing;
 	if (!item) return;
-	if (action === 'use') return closeGallery(), useUpload(item.relative);
-	if (action === 'path') return copyText(t('img.reference', item.relative), t('img.copied'));
+	const isFile = item.image === false;
+	if (action === 'use') return closeGallery(), useUpload(item.relative, isFile);
+	if (action === 'path') return copyText(t(isFile ? 'file.reference' : 'img.reference', item.relative), t('img.copied'));
+	if (action === 'open') return closeGallery(), openFile(item.path);
+	if (action === 'share') return shareUploads([item]);
+	if (action === 'favorite') return favoriteUploads([item], !item.favorite);
+	if (action === 'rename') return renameUploadItem(item);
+	if (action === 'link') return linkUploads([item]);
 	if (action === 'image') return copyGalleryImage(item);
 	if (action === 'delete') return deleteGalleryItem(item);
+}
+
+// ---- several at once: select (the button, or a long press on a tile), then share, link,
+// copy their paths, send them to the agent or delete them; or delete everything.
+function setSelecting(on, quiet = false) {
+	gallery.selecting = on;
+	gallery.selected.clear();
+	document.getElementById('hd-gallery')?.classList.toggle('hd-selecting', on);
+	if (!quiet) renderGallery();
+}
+
+function toggleSelected(item) {
+	if (gallery.selected.has(item.name)) gallery.selected.delete(item.name);
+	else {
+		gallery.selected.add(item.name);
+		uploadFile(item).catch(() => {}); // read ahead for Share
+	}
+	document.querySelector(`#hd-gallery .hd-gallery-tile[data-name="${CSS.escape(item.name)}"]`)?.classList.toggle('hd-selected', gallery.selected.has(item.name));
+	renderGalleryBars();
+}
+
+const selectedItems = () => (gallery.items || []).filter((i) => gallery.selected.has(i.name));
+
+function renderGalleryBars() {
+	const box = document.getElementById('hd-gallery');
+	if (!box) return;
+	const head = box.querySelector('.hd-gallery-head');
+	const count = gallery.items?.length || 0;
+	const btn = (iconName, label, act, onclick) => el('button', { class: 'hd-icon-btn', type: 'button', 'aria-label': label, title: label, 'data-gallery-head': act, onclick }, icon(iconName));
+	const text = (label, act, onclick) => el('button', { class: 'hd-gallery-text-btn', type: 'button', 'data-gallery-head': act, onclick }, label);
+	if (gallery.selecting) {
+		const all = visibleUploads().length > 0 && visibleUploads().every((i) => gallery.selected.has(i.name));
+		head.replaceChildren(
+			text(t('action.cancel'), 'cancel', () => setSelecting(false)),
+			el('strong', {}, t('gallery.selected', gallery.selected.size)),
+			text(all ? t('action.cancel') : t('gallery.selectAll'), 'all', () => {
+				if (all) gallery.selected.clear();
+				else for (const i of visibleUploads()) gallery.selected.add(i.name), uploadFile(i).catch(() => {});
+				renderGallery();
+			}),
+		);
+	} else {
+		head.replaceChildren(
+			btn('close', t('aria.close'), 'close', closeGallery),
+			el('strong', {}, t('action.gallery')),
+			count ? text(t('gallery.select'), 'select', () => setSelecting(true)) : null,
+			count ? btn('clear-all', t('gallery.deleteAll'), 'deleteAll', deleteAllUploads) : null,
+			btn('add', t('action.attach'), 'add', () => (closeGallery(), chooseFile())),
+		);
+	}
+	let tools = box.querySelector('.hd-gallery-tools');
+	if (!tools) {
+		const search = el('input', { type: 'search', class: 'hd-gallery-search', placeholder: t('gallery.search'), 'aria-label': t('gallery.search'), enterkeyhint: 'search' });
+		search.addEventListener('input', () => ((gallery.query = search.value), renderGallery()));
+		const sort = el('select', { class: 'hd-gallery-sort', 'aria-label': t('gallery.sortNew') }, ...[['new', 'gallery.sortNew'], ['old', 'gallery.sortOld'], ['name', 'gallery.sortName'], ['size', 'gallery.sortSize'], ['type', 'gallery.sortType']].map(([v, k]) => el('option', { value: v }, t(k))));
+		sort.value = gallery.sort;
+		sort.addEventListener('change', () => {
+			gallery.sort = sort.value;
+			try {
+				localStorage.setItem('handide.gallerySort', sort.value);
+			} catch {}
+			renderGallery();
+		});
+		const fav = el('button', { type: 'button', class: 'hd-icon-btn hd-gallery-favonly', 'aria-label': t('gallery.favOnly'), title: t('gallery.favOnly'), 'aria-pressed': 'false', onclick: () => ((gallery.favOnly = !gallery.favOnly), renderGallery()) });
+		tools = el('div', { class: 'hd-gallery-tools' }, search, sort, fav);
+		head.after(tools);
+	}
+	const favBtn = tools.querySelector('.hd-gallery-favonly');
+	favBtn.replaceChildren(icon(gallery.favOnly ? 'star-full' : 'star-empty'));
+	favBtn.setAttribute('aria-pressed', String(gallery.favOnly));
+	tools.hidden = !count;
+	let bar = box.querySelector('.hd-gallery-bar');
+	if (!bar) {
+		bar = el('div', { class: 'hd-gallery-bar' });
+		box.querySelector('.hd-gallery-grid').after(bar);
+	}
+	const none = !gallery.selected.size;
+	const act = (iconName, key, name, onclick) => el('button', { type: 'button', 'data-gallery-bar': name, disabled: none, onclick: () => onclick(selectedItems()) }, icon(iconName), el('span', {}, t(key)));
+	bar.hidden = !gallery.selecting;
+	bar.replaceChildren(
+		act('export', 'gallery.share', 'share', shareUploads),
+		act('link', 'gallery.link', 'link', linkUploads),
+		act('copy', 'gallery.copyPath', 'copy', (items) => copyText(items.map(referenceOf).join('\n'), t('img.copied'))),
+		act('star-empty', 'gallery.favorite', 'favorite', (items) => favoriteUploads(items, !items.every((i) => i.favorite))),
+		act('send', 'gallery.use', 'use', (items) => (closeGallery(), useUploads(items))),
+		act('trash', 'aria.deleteImage', 'delete', deleteUploads),
+	);
+}
+
+/** Stars on or off for these uploads (kept on the PC, the same on every phone). */
+async function favoriteUploads(items, on) {
+	if (!items.length) return;
+	const ok = await bridgeCall('handide.favoriteUploads', { names: items.map((i) => i.name), on });
+	if (!ok) return toast(t('img.saveFailed'));
+	for (const i of items) i.favorite = on;
+	renderGallery();
+	if (gallery.viewing && items.includes(gallery.viewing)) paintGalleryView(gallery.viewing);
+}
+
+/** A new name, asked for with the current one filled in; the saved-at stamp stays in front. */
+async function renameUploadItem(item) {
+	const to = prompt(t('gallery.renameAsk'), shownName(item.name));
+	if (!to || !to.trim() || to.trim() === shownName(item.name)) return;
+	const r = await bridgeCall('handide.renameUpload', { name: item.name, to: to.trim() });
+	if (!r?.name) return toast(t('img.saveFailed'));
+	for (const map of [gallery.urls, gallery.blobs]) {
+		if (map.has(item.name)) map.set(r.name, map.get(item.name)), map.delete(item.name);
+	}
+	gallery.blobs.delete(r.name); // the shared copy carries the old name
+	Object.assign(item, { name: r.name, relative: r.relative, path: r.path });
+	renderGallery();
+	if (gallery.viewing === item) paintGalleryView(item);
+	toast(t('gallery.renamed'));
+}
+
+const referenceOf = (item) => t(item.image === false ? 'file.reference' : 'img.reference', item.relative);
+
+/** Several into the agent's input at once, one path per line; else the copy alert. */
+function useUploads(items) {
+	if (items.length === 1) return useUpload(items[0].relative, items[0].image === false);
+	const text = items.map(referenceOf).join('\n');
+	if (insertIntoAgent(text)) showAlert('hd-upload', t('upload.inserted'), { detail: `${items.length}`, historyText: t('notifications.image'), duration: 8000, button: [t('action.copy'), () => copyText(text, t('img.copied'))] });
+	else showUploaded(`${items.length}`, text);
+}
+
+async function removeUploads(items) {
+	let done = 0;
+	for (const item of items) {
+		if (!(await bridgeCall('handide.deleteUpload', { name: item.name }))) continue;
+		done++;
+		const url = gallery.urls.get(item.name);
+		if (url) URL.revokeObjectURL(url);
+		gallery.urls.delete(item.name);
+		gallery.blobs.delete(item.name);
+	}
+	const gone = new Set(items.map((i) => i.name));
+	gallery.items = (gallery.items || []).filter((i) => !gone.has(i.name));
+	setSelecting(false, true);
+	closeGalleryView();
+	renderGallery();
+	toast(t('gallery.deletedN', done));
+}
+
+function deleteUploads(items) {
+	if (items.length && confirm(t('gallery.deleteSome', items.length))) removeUploads(items);
+}
+
+function deleteAllUploads() {
+	const all = gallery.items || [];
+	if (all.length && confirm(t('gallery.deleteAllAsk', all.length))) removeUploads(all);
+}
+
+/** An upload as a File (read through the bridge once and kept), for the share sheet. */
+async function uploadFile(item) {
+	if (gallery.blobs.has(item.name)) return gallery.blobs.get(item.name);
+	const r = await bridgeCall('handide.readUpload', { name: item.name });
+	if (!r?.data) throw new Error('read failed');
+	const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+	const file = new File([bytes], item.name.replace(/^\d{4}-\d\d-\d\dT[\d-]+Z-/, ''), { type: r.type || 'application/octet-stream' });
+	gallery.blobs.set(item.name, file);
+	return file;
+}
+
+/**
+ * The phone's own share sheet: AirDrop or Bluetooth to a device nearby, messengers, mail…
+ * The files are read ahead when picked, since iOS lets a page open it only right in the
+ * tap; when they were not ready yet, the second tap shares them.
+ */
+async function shareUploads(items) {
+	if (!items.length) return;
+	const ready = items.every((i) => gallery.blobs.has(i.name));
+	let files;
+	try {
+		files = ready ? items.map((i) => gallery.blobs.get(i.name)) : await Promise.all(items.map(uploadFile));
+	} catch {
+		return toast(t('img.saveFailed'));
+	}
+	if (!navigator.canShare?.({ files })) return linkUploads(items); // no file sharing here: a link instead
+	try {
+		await navigator.share({ files });
+	} catch (err) {
+		if (err?.name === 'NotAllowedError' && !ready) toast(t('share.again'));
+		else if (err?.name !== 'AbortError') toast(err?.message || String(err));
+	}
+}
+
+/** A link for others (24 hours, these files only), with its QR code to scan. */
+function linkUploads(items) {
+	if (items.length) linkPaths(items.map((i) => i.path));
+}
+
+/**
+ * A link to files of this PC, with its QR code; with ios, an install link for one .ipa
+ * (proxy/filelink.mjs: its page has iOS's Install button).
+ */
+async function linkPaths(paths, ios = false) {
+	const r = await api(`${BASE}filelink`, { method: 'POST', body: { paths, ios } }).catch((err) => ({ ok: false, error: err.message }));
+	if (!r?.ok) return toast(r?.code === 'https' ? t('file.iosHttps') : r?.code === 'bad-ipa' ? t('file.iosBad', r.error) : t('share.failed'));
+	const until = new Date(r.expires).toLocaleString(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+	const qr = el('div', { class: 'hd-share-qr' });
+	qr.innerHTML = r.qr; // an SVG made by the PC (qrcode), not page text
+	let close = () => {};
+	close = showNotice(
+		el('strong', {}, r.ios ? t('file.iosInstall') : t('gallery.link')),
+		r.ios ? el('p', { class: 'hd-share-app' }, `${r.ios.title} · ${r.ios.version}`) : null,
+		qr,
+		el('code', { class: 'hd-share-url' }, r.url),
+		el('small', {}, t('share.until', until)),
+		el(
+			'div',
+			{ class: 'hd-sheet-actions' },
+			r.ios ? el('a', { class: 'hd-share-page', 'data-share': 'page', href: r.url, target: '_blank', rel: 'noopener' }, t('file.openPage')) : null,
+			el('button', { type: 'button', 'data-share': 'copy', onclick: () => copyText(r.url, t('share.linkCopied')) }, t('share.copyLink')),
+			navigator.share ? el('button', { type: 'button', 'data-share': 'send', onclick: () => navigator.share({ url: r.url }).catch(() => {}) }, t('gallery.share')) : null,
+			el('button', { type: 'button', class: 'hd-notice-open', onclick: () => close() }, t('action.ok')),
+		),
+	);
+	document.getElementById('hd-notice')?.setAttribute('data-share', '');
 }
 
 /** Copies text during the tap (iOS allows it only then); else offers it in the input sheet. */
@@ -1726,6 +2230,7 @@ function pressMenu(name) {
 	if (def.manage) return openExtensionManager();
 	if (def.screen) return openScreen();
 	if (def.camera) return openCameraScreen();
+	if (def.droid) return showPreview(`${location.origin}${BASE}droid/`);
 	if (def.view) return showView(state.view === def.view ? 'editor' : def.view);
 	if (def.action) runAction(def.action);
 }
@@ -2413,7 +2918,7 @@ function renderDrawer() {
 					dim: e.name.startsWith('.'),
 					active: !e.dir && samePath(e.path, state.activePath),
 					onclick: () => (e.dir ? toggleDir(e.path) : openFile(e.path)),
-					onlongpress: e.dir ? () => showInfo(e.path) : null,
+					onlongpress: e.dir ? () => showInfo(e.path) : () => showFileActions(e.path),
 				}),
 			);
 			if (e.dir && samePath(state.info?.path, e.path)) body.append(infoBox(state.info, depth));
@@ -2422,6 +2927,53 @@ function renderDrawer() {
 		if (node.entries.length > 500) body.append(el('p', { class: 'hd-empty' }, t('drawer.more', node.entries.length - 500)));
 	};
 	walk(folder.path, 0);
+}
+
+// A long-pressed file in the drawer: the file to the phone (an .apk then installs), to the
+// share sheet (AirDrop, Bluetooth, messengers, mail…), a link with its QR code, and for an
+// .ipa an iOS install link. The share sheet gets the file read first; iOS allows it only
+// right in a tap, so when the file was not ready yet the second tap shares it.
+function showFileActions(path) {
+	const name = path.split(/[\\/]/).pop();
+	const url = `${BASE}download?path=${encodeURIComponent(path)}`;
+	let file = null;
+	let reading = null;
+	const read = () =>
+		(reading ??= fetch(url, { credentials: 'same-origin' })
+			.then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`))))
+			.then((b) => (file = new File([b], name, { type: b.type || 'application/octet-stream' }))));
+	let close = () => {};
+	const act = (key, a, onclick) => el('button', { type: 'button', 'data-file-act': a, onclick }, t(key));
+	close = showNotice(
+		el('strong', {}, name),
+		el('small', { class: 'hd-file-path' }, path),
+		el(
+			'div',
+			{ class: 'hd-sheet-actions hd-file-actions' },
+			act('file.download', 'download', () => {
+				const a = el('a', { href: url, download: name });
+				document.body.append(a);
+				a.click();
+				a.remove();
+				close();
+			}),
+			act('gallery.share', 'share', async () => {
+				const ready = !!file;
+				try {
+					const f = file || (await read());
+					if (!navigator.canShare?.({ files: [f] })) return close(), linkPaths([path]);
+					await navigator.share({ files: [f] });
+					close();
+				} catch (err) {
+					if (err?.name === 'NotAllowedError' && !ready) toast(t('share.again'));
+					else if (err?.name !== 'AbortError') toast(err?.message || String(err));
+				}
+			}),
+			act('gallery.link', 'link', () => (close(), linkPaths([path]))),
+			/\.ipa$/i.test(name) ? act('file.iosInstall', 'ios', () => (close(), linkPaths([path], true))) : null,
+		),
+	);
+	document.getElementById('hd-notice')?.setAttribute('data-file', '');
 }
 
 /**
@@ -3256,17 +3808,12 @@ function stopVoice() {
 
 function insertVoiceText(text) {
 	if (!text) return;
-	const target = document.querySelector(state.selectors.chatInput);
-	if (!target) {
-		// Extension agents draw their input inside a webview the layer cannot type into.
-		navigator.clipboard?.writeText(text).then(
-			() => toast(t('voice.copied', text)),
-			() => toast(text),
-		);
-		return;
-	}
-	const before = target.editContext ? target.editContext.text.slice(0, target.editContext.selectionStart) : target.value?.slice(0, target.selectionStart) ?? '';
-	pasteInto(target, before && !/\s$/.test(before) ? ` ${text}` : text);
+	if (insertIntoAgent(text)) return;
+	// No input on screen: the clipboard, to paste where it goes.
+	navigator.clipboard?.writeText(text).then(
+		() => toast(t('voice.copied', text)),
+		() => toast(text),
+	);
 }
 
 function renderVoice() {
@@ -3524,14 +4071,15 @@ function dismissAlert(id) {
 	if (box) box.hidden = true;
 }
 
-function showAlert(id, text, { detail = '', historyText = text, action, duration = 5000 } = {}) {
+function showAlert(id, text, { detail = '', historyText = text, action, button, duration = 5000 } = {}) {
 	const box = document.getElementById(id);
 	if (!box) return;
 	dismissAlert(id);
 	recordNotification(historyText, detail);
 	const content = el(action ? 'button' : 'div', { class: 'hd-alert-content', ...(action ? { type: 'button', onclick: () => { dismissAlert(id); action(); } } : {}) },
 		el('span', {}, text), detail ? el('small', {}, detail) : null);
-	box.replaceChildren(content, el('button', { type: 'button', class: 'hd-alert-close', 'aria-label': t('aria.close'), 'data-i18n-aria': 'aria.close', onclick: () => dismissAlert(id) }, icon('close')));
+	const extra = button ? el('button', { type: 'button', class: 'hd-alert-btn', onclick: () => { dismissAlert(id); button[1](); } }, button[0]) : null;
+	box.replaceChildren(content, ...(extra ? [extra] : []), el('button', { type: 'button', class: 'hd-alert-close', 'aria-label': t('aria.close'), 'data-i18n-aria': 'aria.close', onclick: () => dismissAlert(id) }, icon('close')));
 	box.dataset.expires = String(Date.now() + duration);
 	box.hidden = false;
 	alertTimers.set(id, setTimeout(() => dismissAlert(id), duration));
@@ -3789,6 +4337,12 @@ function build() {
 		imageInput.value = '';
 		uploadImage(file);
 	});
+	const fileInput = el('input', { id: 'hd-file-input', type: 'file', hidden: true });
+	fileInput.addEventListener('change', () => {
+		const file = fileInput.files?.[0];
+		fileInput.value = '';
+		uploadImage(file);
+	});
 	const galleryBox = el(
 		'div',
 		{ id: 'hd-gallery', hidden: true, role: 'dialog', 'aria-label': t('action.gallery') },
@@ -3810,15 +4364,21 @@ function build() {
 				el('small', {}),
 			),
 			el('img', { draggable: 'false' }),
+			el('div', { class: 'hd-gallery-view-name' }),
 			el(
 				'div',
 				{ class: 'hd-gallery-actions' },
 				...[
 					['send', 'gallery.use', 'use'],
+					['export', 'gallery.share', 'share'],
+					['link', 'gallery.link', 'link'],
+					['star-empty', 'gallery.favorite', 'favorite'],
+					['edit', 'gallery.rename', 'rename'],
 					['copy', 'gallery.copyPath', 'path'],
 					['file-media', 'gallery.copyImage', 'image'],
+					['go-to-file', 'gallery.open', 'open'],
 					['trash', 'aria.deleteImage', 'delete'],
-				].map(([iconName, key, action]) => el('button', { type: 'button', onclick: () => galleryAction(action) }, icon(iconName), el('span', { 'data-i18n': key }, t(key)))),
+				].map(([iconName, key, action]) => el('button', { type: 'button', 'data-gallery-act': action, onclick: () => galleryAction(action) }, icon(iconName), el('span', { 'data-i18n': key }, t(key)))),
 			),
 		),
 	);
@@ -3829,7 +4389,7 @@ function build() {
 	const agents = el('div', { id: 'hd-agents', hidden: true, role: 'menu', 'aria-label': t('aria.agents'), 'data-i18n-aria': 'aria.agents' });
 	const safe = el('div', { id: 'hd-safe', 'aria-hidden': 'true' });
 
-	document.body.append(safe, viewbar, agents, root, fab, menuScrim, menu, scrim, drawer, sheet, imageInput, galleryBox, buildNotificationWindow(), toastEl, voicePill, el('div', { id: 'hd-alerts' }, uploadPill, awayPill));
+	document.body.append(safe, viewbar, agents, root, fab, menuScrim, menu, scrim, drawer, sheet, imageInput, fileInput, galleryBox, buildNotificationWindow(), toastEl, voicePill, el('div', { id: 'hd-alerts' }, uploadPill, awayPill));
 	renderDrawer();
 }
 

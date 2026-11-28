@@ -60,6 +60,7 @@
     "check:notification-mail": "node scripts/check-notification-mail.mjs",
     "check:webview": "node scripts/check-webview-host.mjs",
     "check:cdn": "node scripts/check-cdn.mjs",
+    "check:filelink": "node scripts/check-filelink.mjs",
     "check:nls": "node scripts/check-nls.mjs",
     "compat": "node .claude/skills/mobilize-editor/scripts/compat.mjs",
     "installer": "node installer/build.mjs",

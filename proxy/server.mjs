@@ -28,8 +28,10 @@ import { createBridge } from './bridge.mjs';
 import { serviceCommand } from './service.mjs';
 import { createPortForwarder } from './ports.mjs';
 import { createScreenLink } from './screen-link.mjs';
+import { createDroidLink } from './droid-link.mjs';
 import { startHeartbeat } from './heartbeat.mjs';
 import { CDN_PREFIX, createCdnProxy, useCdnProxy } from './cdn.mjs';
+import { createFileLinks } from './filelink.mjs';
 import { createNlsProvider } from './nls.mjs';
 import { createPush } from './push.mjs';
 import { createNotificationMail } from './notification-mail.mjs';
@@ -703,9 +705,10 @@ function injectLayer(html, version) {
 	return withCss.includes('</html>') ? withCss.replace('</html>', `${js}\n</html>`) : withCss + js;
 }
 
-function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports, devices, share, sessions, screen, camera, push, nls }) {
+function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports, devices, share, sessions, screen, droid, camera, push, nls }) {
 	const appInstance = randomBytes(18).toString('base64url');
 	const cdn = createCdnProxy({ token, log, nls });
+	const fileLinks = createFileLinks({ token, log });
 	const upHost = `localhost:${upstreamPort}`;
 
 	const clientBase = (req) => {
@@ -723,6 +726,8 @@ function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports,
 		if (isConnectRequest(req)) return serveConnect(req, res);
 		// The phone as this PC's webcam (proxy/camera.mjs): always this PC's, like the upgrade below.
 		if (camera && req.url.split('?')[0] === CAMERA_STATUS_PATH) return camera.handle(req, res);
+		// Links to the phone's uploads for someone else (proxy/filelink.mjs): this PC's files.
+		if (fileLinks.handle(req, res)) return;
 		// This PC's project, asked for by handide on another PC (proxy/projects.mjs).
 		if (share?.handle(req, res)) return;
 		// Another PC picked on the phone: everything else is that PC's (proxy/devices.mjs).
@@ -736,6 +741,8 @@ function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports,
 		}
 		// The PC's windows and widgets, from handremote when it runs here (proxy/screen-link.mjs).
 		if (screen?.handle(req, res)) return;
+		// The cloud Android device, from handdroid when it runs here (proxy/droid-link.mjs).
+		if (droid?.handle(req, res)) return;
 		// Notifications to the phone (proxy/push.mjs) and what a home-screen handide needs.
 		if (push?.handle(req, res)) return;
 		if (pathname === `${LAYER_PREFIX}manifest.webmanifest`) return serveManifest(req, res, token);
@@ -817,6 +824,7 @@ function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports,
 		if (devices?.upgrade(req, socket, head, clientBase(req).proto)) return;
 		if (ports?.upgrade(req, socket, head)) return;
 		if (screen?.upgrade(req, socket, head)) return;
+		if (droid?.upgrade(req, socket, head)) return;
 		// The page's connections to the editor server: extension hosts outlive a dropped
 		// page connection (proxy/sessions.mjs).
 		if (sessions?.upgrade(req, socket, head, toUpstreamHeaders(req))) return;
@@ -1063,13 +1071,14 @@ async function main() {
 	// was asked for (the stricter guess: a public link may already be on its way).
 	let remoteMode = opts.remote;
 	const screen = createScreenLink({ token: opts.token, remoteMode: () => remoteMode, log });
+	const droid = createDroidLink({ token: opts.token, log });
 	const push = createPush({ dataDir: opts.dataDir, token: opts.token, log });
 	const notificationMail = await createNotificationMail({ dataDir: opts.dataDir });
 	bridge.layerRoute('/__handide/notifications/mail', (body, req) => req.method === 'GET' ? notificationMail.status() : req.method === 'POST' ? notificationMail.send(body) : { ok: false, error: 'method-not-allowed' });
 	bridge.layerRoute('/__handide/notifications/mail/settings', (body, req) => req.method === 'GET' ? notificationMail.status() : req.method === 'POST' ? notificationMail.save(body) : { ok: false, error: 'method-not-allowed' });
 	watchDownloadsForPush({ screen, push, log });
 	const nls = createNlsProvider({ dataDir: opts.dataDir, cacheDir: EDITOR.cli ? serveWebCacheDir(EDITOR.cli) : null });
-	const server = createProxy({ upstreamPort, log, tls, selfSigned, token: opts.token, bridge, ports, devices, share, sessions, screen, camera, push, nls });
+	const server = createProxy({ upstreamPort, log, tls, selfSigned, token: opts.token, bridge, ports, devices, share, sessions, screen, droid, camera, push, nls });
 	server.on('error', (err) => {
 		if (err.code === 'EADDRINUSE') log(`port ${opts.port} is already in use (another handide?). Stop it or pass --port <n>.`);
 		else log(`server error: ${err.message}`);
