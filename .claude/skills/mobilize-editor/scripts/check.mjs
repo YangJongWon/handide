@@ -17,6 +17,7 @@
 // Writes check-output/report.json and one screenshot per step; exits 1 on failure.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import { join } from 'node:path';
 import { OUT, ROOT, SAMPLE, killTree, loadPlaywright, startProxy } from './lib/proxy.mjs';
 import { grantTrust, trustDisabled } from './lib/trust.mjs';
@@ -639,6 +640,10 @@ async function checkDevice(target, ctx) {
 			await box.fill(`needle-${slug}`);
 			await page.locator('#hd-drawer .hd-find-row').first().waitFor({ timeout: 10_000 }).catch(() => {});
 			const fileRows = await page.$$eval('#hd-drawer .hd-find-row', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+			// A path, as typed or still being typed: that file.
+			await box.fill(`find-${slug}/inner/needle`);
+			await page.locator('#hd-drawer .hd-find-row').first().waitFor({ timeout: 10_000 }).catch(() => {});
+			const byPath = await page.$$eval('#hd-drawer .hd-find-row', (els) => els.map((e) => e.dataset.find));
 			await tap('#hd-drawer .hd-find-row');
 			await page.waitForTimeout(2500);
 			const opened = (await title()) === name;
@@ -653,8 +658,8 @@ async function checkDevice(target, ctx) {
 			await tap('#hd-drawer .hd-icon-btn:has(.codicon-close)').catch(() => {});
 			await page.waitForTimeout(500);
 			return {
-				ok: fileRows.length === 1 && fileRows[0].includes(name) && fileRows[0].includes('inner') && opened && revealed,
-				detail: `found ${JSON.stringify(fileRows)}; ${opened ? 'opened' : 'not opened'}; folder ${revealed ? 'opened in the tree' : `not shown in the tree [${drawerText}] want ${deep}`}`,
+				ok: fileRows.length === 1 && fileRows[0].includes(name) && fileRows[0].includes('inner') && byPath.length === 1 && byPath[0].endsWith(name) && opened && revealed,
+				detail: `found ${JSON.stringify(fileRows)}; by path ${JSON.stringify(byPath)}; ${opened ? 'opened' : 'not opened'}; folder ${revealed ? 'opened in the tree' : `not shown in the tree [${drawerText}] want ${deep}`}`,
 			};
 		});
 	}
@@ -930,6 +935,28 @@ async function checkDevice(target, ctx) {
 			return { ok: folder === subFolder.name && hasFile, detail: `drawer shows "${folder}"${hasFile ? ' with its file' : ''}` };
 		});
 	}
+
+	// A localhost page in the preview, then its close button: the code view again. Closing
+	// blanks the frame first (origin "null"); telling it it was hidden then threw and left
+	// the closed preview on screen (seen with handremote, 2026-11-29).
+	await step('preview-close', async () => {
+		const app = http.createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>preview check</title><p>preview check page'));
+		await new Promise((r) => app.listen(0, '127.0.0.1', r));
+		try {
+			const port = app.address().port;
+			if (await page.evaluate(() => document.documentElement.classList.contains('hd-drawer-open'))) await tap('#hd-drawer .hd-icon-btn:has(.codicon-close)'); // the step before left it open
+			await page.waitForTimeout(500);
+			await page.evaluate((port) => window.open(`${location.origin}/__handide/port/${port}/`), port);
+			await page.locator('#hd-preview:not([hidden])').waitFor({ timeout: 10_000 });
+			const shown = await page.frameLocator('#hd-preview iframe').locator('p').innerText({ timeout: 10_000 }).catch(() => '');
+			await tap('#hd-preview .hd-preview-bar button[aria-label="Close"]');
+			await page.waitForTimeout(800);
+			const closed = await page.locator('#hd-preview').isHidden();
+			return { ok: shown === 'preview check page' && closed, detail: `preview ${shown ? 'shown' : 'empty'}; close ${closed ? 'hides it' : 'left it on screen'}` };
+		} finally {
+			app.close();
+		}
+	});
 
 	await step('no-layer-errors', async () => ({
 		ok: errors.length === 0,

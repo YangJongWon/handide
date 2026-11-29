@@ -2843,15 +2843,17 @@ async function revealDir(path) {
 	drawerFind.q = '';
 	drawerFind.results = null;
 	const sep = root.includes('\\') ? '\\' : '/';
+	// Read again from the top: the tree keeps what each folder held when first opened, and
+	// what was found may have been made since.
 	let dir = root;
+	await loadDir(root, true);
 	for (const part of path.slice(root.length).split(/[\\/]/).filter(Boolean)) {
 		dir = dir.endsWith(sep) ? dir + part : dir + sep + part;
-		if (!state.tree.get(dir)) await loadDir(dir, true);
-		else state.tree.get(dir).open = true;
+		await loadDir(dir, true);
 	}
-	state.targetDir = path;
+	state.targetDir = dir;
 	renderDrawer();
-	document.querySelector(`#hd-drawer-body .hd-row[data-path="${CSS.escape(path)}"]`)?.scrollIntoView({ block: 'center' });
+	document.querySelector(`#hd-drawer-body .hd-row[data-path="${CSS.escape(dir)}"]`)?.scrollIntoView({ block: 'center' });
 }
 
 /** New file or folder in the folder opened last (or the root); the name may contain subfolders. */
@@ -4691,7 +4693,13 @@ function render() {
 			try {
 				origin = new URL(frame.src).origin;
 			} catch {}
-			frame?.contentWindow?.postMessage({ handide: 'preview', visible: !hidden }, origin);
+			// Closed, the frame is about:blank (origin "null"): nobody to tell, and posting to
+			// "null" throws, which left the closed preview on screen.
+			if (origin !== 'null') {
+				try {
+					frame?.contentWindow?.postMessage({ handide: 'preview', visible: !hidden }, origin);
+				} catch {}
+			}
 		}
 		preview.hidden = hidden;
 	}

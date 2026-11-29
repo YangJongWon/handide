@@ -11,7 +11,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve, parse as parsePath } from 'node:path';
+import { dirname, join, resolve, sep, parse as parsePath } from 'node:path';
 
 const readBody = (req, limit = 1 << 20) =>
 	new Promise((ok, fail) => {
@@ -209,16 +209,44 @@ export function createBridge({ token, log }) {
  * (the token already grants a terminal on this PC). Empty path = roots (drives on Windows).
  */
 // Folders the drawer's search does not go into: dependencies, build output, caches.
-const FIND_SKIP = new Set(['node_modules', '.git', '.svn', '.hg', '__pycache__', '.venv', 'venv', '.next', '.nuxt', 'dist', 'build', 'out', 'target', '.gradle', '.idea', '.cache', '.npm-cache', 'AppData', '$Recycle.Bin']);
+// Folders the drawer's search does not go into: dependencies, version control, caches.
+// Build output (build, out, dist) is searched: an .apk or a PDF made there is often what
+// the phone wants.
+const FIND_SKIP = new Set(['node_modules', '.git', '.svn', '.hg', '__pycache__', '.venv', 'venv', '.next', '.nuxt', '.gradle', '.idea', '.cache', '.npm-cache', 'AppData', '$Recycle.Bin']);
 
 /**
- * Files and folders under `path` whose name contains `q` (case-insensitive), nearest first:
- * breadth-first, at most 200 matches, 20 000 folders or 4 seconds, whichever comes first.
+ * What the drawer's find box asks for, under `path`:
+ *  - a name, or part of one: files and folders whose name contains it, nearest first
+ *    (breadth-first, at most 200 matches, 20 000 folders or 4 seconds);
+ *  - a path ("popshower/drawings/out/drawings.pdf", / or \): that file or folder, or while
+ *    it is still being typed, what in its folder starts with the last part; then, if none,
+ *    anything whose path below `path` contains it.
  */
-async function findFiles(path, q) {
-	const needle = q.trim().toLowerCase();
+export async function findFiles(path, q) {
+	const needle = q.trim().replace(/\\/g, '/').replace(/^\.?\/+/, '').toLowerCase();
 	if (!path || !needle) return { ok: true, matches: [], done: true };
 	const root = resolve(path);
+	const relOf = (full) => full.slice(root.length + 1);
+	const entry = (dir, d) => {
+		const full = join(dir, d.name);
+		return { name: d.name, path: full, dir: d.isDirectory(), rel: relOf(full) };
+	};
+	if (needle.includes('/')) {
+		const cut = needle.lastIndexOf('/');
+		const folder = resolve(root, needle.slice(0, cut));
+		const rest = needle.slice(cut + 1);
+		if (folder === root || folder.startsWith(root + sep)) {
+			const entries = await readdir(folder, { withFileTypes: true }).catch(() => null);
+			if (entries) {
+				// The exact name first, then what starts with what is typed, then what contains it.
+				const rank = (n) => (n === rest ? 0 : n.startsWith(rest) ? 1 : n.includes(rest) ? 2 : 3);
+				const found = entries.map((d) => entry(folder, d)).filter((m) => rank(m.name.toLowerCase()) < 3);
+				found.sort((a, b) => rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()) || a.name.localeCompare(b.name));
+				if (found.length) return { ok: true, matches: found.slice(0, 200), done: true };
+			}
+		}
+	}
+	const byPath = needle.includes('/');
 	const matches = [];
 	const queue = [root];
 	const until = Date.now() + 4000;
@@ -228,10 +256,10 @@ async function findFiles(path, q) {
 		folders++;
 		const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
 		for (const d of entries) {
-			const full = join(dir, d.name);
-			const isDir = d.isDirectory();
-			if (d.name.toLowerCase().includes(needle)) matches.push({ name: d.name, path: full, dir: isDir, rel: full.slice(root.length + 1) });
-			if (isDir && !FIND_SKIP.has(d.name) && !d.isSymbolicLink()) queue.push(full);
+			const m = entry(dir, d);
+			const hay = byPath ? m.rel.replace(/\\/g, '/').toLowerCase() : d.name.toLowerCase();
+			if (hay.includes(needle)) matches.push(m);
+			if (m.dir && !FIND_SKIP.has(d.name) && !d.isSymbolicLink()) queue.push(m.path);
 			if (matches.length >= 200) break;
 		}
 	}
