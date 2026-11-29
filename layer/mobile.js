@@ -205,6 +205,9 @@ const STRINGS = {
 		'drawer.selectFolder': 'Select folder',
 		'drawer.parent': 'Parent folder',
 		'drawer.noSubfolders': 'No subfolders here.',
+		'drawer.find': 'Find a file or folder',
+		'drawer.findNone': 'No file or folder with that name.',
+		'drawer.findMore': 'Only the first matches are shown; type more of the name.',
 		'drawer.openHere': 'Open this folder',
 		'drawer.noFolder': 'No folder',
 		'drawer.empty': 'No folder is open.',
@@ -476,6 +479,9 @@ const STRINGS = {
 		'drawer.selectFolder': '폴더 선택',
 		'drawer.parent': '상위 폴더',
 		'drawer.noSubfolders': '하위 폴더가 없습니다.',
+		'drawer.find': '파일·폴더 찾기',
+		'drawer.findNone': '그 이름의 파일이나 폴더가 없습니다.',
+		'drawer.findMore': '앞쪽 결과만 보입니다. 이름을 더 입력하세요.',
 		'drawer.openHere': '이 폴더 열기',
 		'drawer.noFolder': '폴더 없음',
 		'drawer.empty': '열린 폴더가 없습니다.',
@@ -747,6 +753,9 @@ const STRINGS = {
 		'drawer.selectFolder': 'フォルダを選択',
 		'drawer.parent': '親フォルダ',
 		'drawer.noSubfolders': 'サブフォルダはありません。',
+		'drawer.find': 'ファイル・フォルダを検索',
+		'drawer.findNone': 'その名前のファイルやフォルダはありません。',
+		'drawer.findMore': '先頭の結果のみ表示しています。名前をもっと入力してください。',
 		'drawer.openHere': 'このフォルダを開く',
 		'drawer.noFolder': 'フォルダなし',
 		'drawer.empty': '開いているフォルダがありません。',
@@ -1018,6 +1027,9 @@ const STRINGS = {
 		'drawer.selectFolder': '选择文件夹',
 		'drawer.parent': '上级文件夹',
 		'drawer.noSubfolders': '没有子文件夹。',
+		'drawer.find': '查找文件或文件夹',
+		'drawer.findNone': '没有这个名称的文件或文件夹。',
+		'drawer.findMore': '只显示前面的结果，请输入更多名称。',
 		'drawer.openHere': '打开此文件夹',
 		'drawer.noFolder': '没有文件夹',
 		'drawer.empty': '没有打开的文件夹。',
@@ -2765,6 +2777,83 @@ async function toggleDir(path) {
 	renderDrawer();
 }
 
+// ---- find: names under the drawer's folder (proxy/bridge.mjs: findFiles), nearest first.
+// A file opens (long press: its actions); a folder opens in the tree.
+const drawerFind = { q: '', results: null, more: false, timer: 0, seq: 0 };
+
+function drawerFindBox(head, shown) {
+	let box = document.getElementById('hd-drawer-find');
+	if (!box) {
+		const input = el('input', { type: 'search', placeholder: t('drawer.find'), 'aria-label': t('drawer.find'), enterkeyhint: 'search', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
+		input.addEventListener('input', () => {
+			drawerFind.q = input.value;
+			clearTimeout(drawerFind.timer);
+			// The old matches go at once: what shows always belongs to what is typed.
+			drawerFind.results = null;
+			drawerFind.seq++;
+			renderDrawer();
+			if (input.value.trim()) drawerFind.timer = setTimeout(runDrawerFind, 250);
+		});
+		box = el('div', { id: 'hd-drawer-find' }, icon('search'), input);
+		head.after(box);
+	}
+	box.hidden = !shown;
+}
+
+async function runDrawerFind() {
+	const folder = state.folder;
+	const q = drawerFind.q.trim();
+	if (!folder || !q) return;
+	const seq = ++drawerFind.seq;
+	const r = await api(`${BASE}fs/find?path=${encodeURIComponent(folder.path)}&q=${encodeURIComponent(q)}`).catch(() => null);
+	if (seq !== drawerFind.seq) return; // typed on meanwhile
+	drawerFind.results = r?.matches ?? [];
+	drawerFind.more = r?.matches?.length >= 200 || r?.done === false;
+	renderDrawer();
+}
+
+function renderFindResults(body, folder) {
+	if (!drawerFind.results) return body.append(el('p', { class: 'hd-empty' }, '…'));
+	if (!drawerFind.results.length) return body.append(el('p', { class: 'hd-empty' }, t('drawer.findNone')));
+	for (const m of drawerFind.results) {
+		const where = m.rel.includes('\\') || m.rel.includes('/') ? m.rel.slice(0, m.rel.length - m.name.length - 1) : folder.name;
+		body.append(
+			el(
+				'button',
+				{
+					class: `hd-row hd-find-row${m.name.startsWith('.') ? ' dim' : ''}`,
+					'data-find': m.rel,
+					onclick: () => (m.dir ? revealDir(m.path) : openFile(m.path)),
+					onlongpress: () => (m.dir ? showInfo(m.path) : showFileActions(m.path)),
+				},
+				icon(m.dir ? 'folder' : 'file'),
+				el('span', { class: 'hd-row-label' }, m.name, el('small', {}, where)),
+			),
+		);
+	}
+	if (drawerFind.more) body.append(el('p', { class: 'hd-empty' }, t('drawer.findMore')));
+}
+
+/** A folder found: the search is cleared and the tree opens down to it. */
+async function revealDir(path) {
+	const root = state.folder?.path;
+	if (!root) return;
+	const input = document.querySelector('#hd-drawer-find input');
+	if (input) input.value = '';
+	drawerFind.q = '';
+	drawerFind.results = null;
+	const sep = root.includes('\\') ? '\\' : '/';
+	let dir = root;
+	for (const part of path.slice(root.length).split(/[\\/]/).filter(Boolean)) {
+		dir = dir.endsWith(sep) ? dir + part : dir + sep + part;
+		if (!state.tree.get(dir)) await loadDir(dir, true);
+		else state.tree.get(dir).open = true;
+	}
+	state.targetDir = path;
+	renderDrawer();
+	document.querySelector(`#hd-drawer-body .hd-row[data-path="${CSS.escape(path)}"]`)?.scrollIntoView({ block: 'center' });
+}
+
 /** New file or folder in the folder opened last (or the root); the name may contain subfolders. */
 async function createEntry(folder) {
 	const root = state.folder?.path;
@@ -2870,6 +2959,7 @@ function renderDrawer() {
 	body.replaceChildren();
 
 	if (state.picker) {
+		drawerFindBox(head, false);
 		const { path, parent, entries } = state.picker;
 		head.append(
 			el('div', { class: 'hd-drawer-title' }, el('strong', {}, t('drawer.selectFolder')), el('small', {}, path || t('word.drives'))),
@@ -2897,6 +2987,8 @@ function renderDrawer() {
 		el('button', { class: 'hd-icon-btn', 'aria-label': t('aria.refresh'), onclick: async () => { state.tree.clear(); if (folder) await loadDir(folder.path, true); renderDrawer(); } }, icon('refresh')),
 		el('button', { class: 'hd-icon-btn', 'aria-label': t('aria.close'), onclick: closeDrawer }, icon('close')),
 	);
+	drawerFindBox(head, !!folder);
+	if (folder && drawerFind.q.trim()) return renderFindResults(body, folder);
 	if (!folder) {
 		body.append(
 			el('p', { class: 'hd-empty' }, state.bridge ? t('drawer.empty') : t('drawer.waiting')),
@@ -2917,6 +3009,7 @@ function renderDrawer() {
 					label: e.name,
 					dim: e.name.startsWith('.'),
 					active: !e.dir && samePath(e.path, state.activePath),
+					path: e.path,
 					onclick: () => (e.dir ? toggleDir(e.path) : openFile(e.path)),
 					onlongpress: e.dir ? () => showInfo(e.path) : () => showFileActions(e.path),
 				}),
@@ -3031,10 +3124,10 @@ function parentOf(path) {
 	return /^[a-z]:$/i.test(p) ? `${p}\\` : p;
 }
 
-function row({ depth, iconName, label, onclick, onlongpress, dim, active }) {
+function row({ depth, iconName, label, onclick, onlongpress, dim, active, path }) {
 	return el(
 		'button',
-		{ class: `hd-row${dim ? ' dim' : ''}${active ? ' active' : ''}`, style: `padding-left:${16 + depth * 14}px`, onclick, onlongpress },
+		{ class: `hd-row${dim ? ' dim' : ''}${active ? ' active' : ''}`, style: `padding-left:${16 + depth * 14}px`, 'data-path': path, onclick, onlongpress },
 		icon(iconName),
 		el('span', { class: 'hd-row-label' }, label),
 	);

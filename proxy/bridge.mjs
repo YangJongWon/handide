@@ -131,6 +131,10 @@ export function createBridge({ token, log }) {
 				const url = new URL(req.url, 'http://x');
 				return sendJson(res, 200, await listDir(url.searchParams.get('path') || ''));
 			}
+			if (pathname === '/__handide/fs/find' && req.method === 'GET') {
+				const url = new URL(req.url, 'http://x');
+				return sendJson(res, 200, await findFiles(url.searchParams.get('path') || '', url.searchParams.get('q') || ''));
+			}
 			if (pathname === '/__handide/git' && req.method === 'GET') {
 				const url = new URL(req.url, 'http://x');
 				return sendJson(res, 200, await gitInfo(url.searchParams.get('path') || ''));
@@ -204,6 +208,36 @@ export function createBridge({ token, log }) {
  * Directory listing for the drawer's folder picker. Same reach as VS Code itself
  * (the token already grants a terminal on this PC). Empty path = roots (drives on Windows).
  */
+// Folders the drawer's search does not go into: dependencies, build output, caches.
+const FIND_SKIP = new Set(['node_modules', '.git', '.svn', '.hg', '__pycache__', '.venv', 'venv', '.next', '.nuxt', 'dist', 'build', 'out', 'target', '.gradle', '.idea', '.cache', '.npm-cache', 'AppData', '$Recycle.Bin']);
+
+/**
+ * Files and folders under `path` whose name contains `q` (case-insensitive), nearest first:
+ * breadth-first, at most 200 matches, 20 000 folders or 4 seconds, whichever comes first.
+ */
+async function findFiles(path, q) {
+	const needle = q.trim().toLowerCase();
+	if (!path || !needle) return { ok: true, matches: [], done: true };
+	const root = resolve(path);
+	const matches = [];
+	const queue = [root];
+	const until = Date.now() + 4000;
+	let folders = 0;
+	while (queue.length && matches.length < 200 && folders < 20000 && Date.now() < until) {
+		const dir = queue.shift();
+		folders++;
+		const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+		for (const d of entries) {
+			const full = join(dir, d.name);
+			const isDir = d.isDirectory();
+			if (d.name.toLowerCase().includes(needle)) matches.push({ name: d.name, path: full, dir: isDir, rel: full.slice(root.length + 1) });
+			if (isDir && !FIND_SKIP.has(d.name) && !d.isSymbolicLink()) queue.push(full);
+			if (matches.length >= 200) break;
+		}
+	}
+	return { ok: true, matches, done: !queue.length };
+}
+
 async function listDir(path) {
 	if (!path) {
 		if (process.platform === 'win32') {

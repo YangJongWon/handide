@@ -625,6 +625,40 @@ async function checkDevice(target, ctx) {
 		});
 	}
 
+	// Find in the drawer: a file deep in a folder by part of its name opens; a folder found
+	// opens in the tree down to it.
+	if (!builtinMode && ctx.workspace) {
+		await step('drawer-find', async () => {
+			const deep = join(ctx.workspace, `find-${slug}`, 'inner');
+			mkdirSync(deep, { recursive: true });
+			const name = `needle-${slug}.txt`;
+			writeFileSync(join(deep, name), 'found\n');
+			await menu('files');
+			await page.waitForTimeout(1000);
+			const box = page.locator('#hd-drawer-find input');
+			await box.fill(`needle-${slug}`);
+			await page.locator('#hd-drawer .hd-find-row').first().waitFor({ timeout: 10_000 }).catch(() => {});
+			const fileRows = await page.$$eval('#hd-drawer .hd-find-row', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+			await tap('#hd-drawer .hd-find-row');
+			await page.waitForTimeout(2500);
+			const opened = (await title()) === name;
+			await menu('files');
+			await page.waitForTimeout(1000);
+			await box.fill('inner');
+			await page.locator('#hd-drawer .hd-find-row').first().waitFor({ timeout: 10_000 }).catch(() => {});
+			await tap(page.locator('#hd-drawer .hd-find-row', { hasText: `find-${slug}` }).first());
+			await page.waitForTimeout(1500);
+			const revealed = (await page.evaluate((want) => [...document.querySelectorAll('#hd-drawer .hd-row[data-path]')].some((r) => r.dataset.path.toLowerCase() === want.toLowerCase()), deep)) && (await box.inputValue()) === ''; // the drive letter's case may differ
+			const drawerText = await page.evaluate(() => [...document.querySelectorAll('#hd-drawer .hd-row')].map((r) => `${r.textContent.trim()}=${r.dataset.path || r.dataset.find || ''}`).join(' | ').slice(0, 400) + ` q="${document.querySelector('#hd-drawer-find input')?.value}" hidden=${document.getElementById('hd-drawer')?.hidden}`);
+			await tap('#hd-drawer .hd-icon-btn:has(.codicon-close)').catch(() => {});
+			await page.waitForTimeout(500);
+			return {
+				ok: fileRows.length === 1 && fileRows[0].includes(name) && fileRows[0].includes('inner') && opened && revealed,
+				detail: `found ${JSON.stringify(fileRows)}; ${opened ? 'opened' : 'not opened'}; folder ${revealed ? 'opened in the tree' : `not shown in the tree [${drawerText}] want ${deep}`}`,
+			};
+		});
+	}
+
 	// A long-pressed file in the drawer: to the phone (an .apk with Android's install type),
 	// share, link; an .ipa also gets an iOS install link (HTTPS only: over plain http the
 	// phone says so).

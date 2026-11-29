@@ -751,7 +751,7 @@ function createProxy({ upstreamPort, log, tls, selfSigned, token, bridge, ports,
 		if (ports?.handle(req, res)) return;
 		// VS Code's marketplace control list and the like, which the CDN serves to localhost pages only.
 		if (req.url.startsWith(CDN_PREFIX)) return void cdn.handle(req, res);
-		if (bridge && (pathname.startsWith('/__handide/bridge/') || pathname.startsWith('/__handide/notifications/') || ['/__handide/agent-order', '/__handide/fs', '/__handide/git', '/__handide/sessions', '/__handide/sessions/release', '/__handide/editor', '/__handide/editor/report'].includes(pathname))) return bridge.handleLayer(req, res, pathname);
+		if (bridge && (pathname.startsWith('/__handide/bridge/') || pathname.startsWith('/__handide/notifications/') || ['/__handide/agent-order', '/__handide/fs', '/__handide/fs/find', '/__handide/git', '/__handide/sessions', '/__handide/sessions/release', '/__handide/editor', '/__handide/editor/report'].includes(pathname))) return bridge.handleLayer(req, res, pathname);
 		if (req.url.startsWith(LAYER_PREFIX)) return serveLayer(req, res);
 
 		const { host, proto } = clientBase(req);

@@ -1718,3 +1718,11 @@ html.hd-mobile .hd-file-path { display: block; font-size: 12px; opacity: 0.7; ov
 html.hd-mobile .hd-file-actions { flex-direction: column; align-items: stretch; }
 html.hd-mobile .hd-share-app { margin: 4px 0 0; font-weight: 600; }
 html.hd-mobile .hd-share-page { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* The drawer's find box under its head, and the matches with their folder. */
+html.hd-mobile #hd-drawer-find { display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 0 10px; height: 40px; border-radius: 10px; background: var(--hd-surface, rgba(127, 127, 127, 0.12)); }
+html.hd-mobile #hd-drawer-find[hidden] { display: none; }
+html.hd-mobile #hd-drawer-find .codicon { opacity: 0.6; }
+html.hd-mobile #hd-drawer-find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; }
+html.hd-mobile .hd-find-row .hd-row-label { display: flex; flex-direction: column; min-width: 0; }
+html.hd-mobile .hd-find-row .hd-row-label small { font-size: 12px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
